@@ -35,6 +35,10 @@ export const Route = createFileRoute("/avatar")({
 type Manos = "" | "true" | "false";
 
 const POR_PAGINA = 10;
+// Cabecera común de las dos columnas: misma altura para que el avatar y el panel queden alineados.
+const CABECERA = "flex h-11 shrink-0 items-end border-b border-border";
+const PESTANA_ACTIVA =
+  "-mb-px border-b-2 border-primary px-4 py-2.5 text-sm font-medium text-primary";
 
 function marcasDe(
   s: { metadatos: SenaResumen["metadatos"] } | null,
@@ -144,71 +148,80 @@ function AvatarView() {
         </div>
       )}
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section
-          aria-label="Avatar"
-          className={
-            "overflow-hidden rounded-xl bg-hero text-hero-foreground shadow-sm ring-1 ring-border " +
-            (ficha ? "" : "lg:mt-[68px]")
-          }
-        >
-          <div className="flex items-center justify-between px-5 pt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-hero-muted">
-              {ficha ? "Dónde se hace" : "1 · ¿Dónde se hace?"}
-            </p>
-            {ficha ? (
-              <span className="flex gap-3 text-xs text-hero-muted">
-                <span className="flex items-center gap-1.5">
-                  <i className="size-2.5 rounded-full bg-[#f28a3c]" />
-                  Mano principal
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <i className="size-2.5 rounded-full bg-[#3b82f6]" />
-                  Mano de apoyo
-                </span>
-              </span>
-            ) : (
-              <span className="text-xs text-hero-muted">Arrastra para girar</span>
-            )}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="flex flex-col gap-4">
+          <div className={CABECERA}>
+            <span className={PESTANA_ACTIVA}>{ficha ? "Dónde se hace" : "Avatar 3D"}</span>
           </div>
-          <Avatar3D
-            className="h-[420px] sm:h-[520px]"
-            seleccion={ficha ? null : zona}
-            marcas={ficha ? marcasDe(ficha) : undefined}
-            disponibles={opciones?.zonas.map((z) => z[0])}
-            onSelect={ficha ? undefined : (z) => setZona((a) => (a === z ? null : z))}
-          />
-          {!ficha && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-hero-soft px-5 py-3">
-              <label htmlFor="zona" className="text-xs text-hero-muted">
-                O elige de la lista
-              </label>
-              <select
-                id="zona"
-                value={zona ?? ""}
-                onChange={(e) => setZona(e.target.value || null)}
-                className="h-9 rounded-md border border-hero-soft bg-hero px-2 text-sm text-hero-foreground"
-              >
-                <option value="">Cualquier lugar</option>
-                {NOMBRES_ZONAS.filter((z) => conteoZona[z]).map((z) => (
-                  <option key={z} value={z}>
-                    {z} ({conteoZona[z]})
-                  </option>
-                ))}
-              </select>
+          <section
+            aria-label="Avatar"
+            className="flex flex-1 flex-col overflow-hidden rounded-xl bg-hero text-hero-foreground shadow-sm ring-1 ring-border"
+          >
+            <div className="flex items-center justify-between px-5 pt-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-hero-muted">
+                {ficha ? "Dónde se hace" : "1 · ¿Dónde se hace?"}
+              </p>
+              {ficha ? (
+                <span className="flex gap-3 text-xs text-hero-muted">
+                  <span className="flex items-center gap-1.5">
+                    <i className="size-2.5 rounded-full bg-[#f28a3c]" />
+                    Mano principal
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <i className="size-2.5 rounded-full bg-[#3b82f6]" />
+                    Mano de apoyo
+                  </span>
+                </span>
+              ) : (
+                <span className="text-xs text-hero-muted">Arrastra para girar</span>
+              )}
             </div>
-          )}
-        </section>
+            <Avatar3D
+              className="min-h-[420px] flex-1 sm:min-h-[520px]"
+              seleccion={ficha ? null : zona}
+              marcas={ficha ? marcasDe(ficha) : undefined}
+              disponibles={opciones?.zonas.map((z) => z[0])}
+              onSelect={ficha ? undefined : (z) => setZona((a) => (a === z ? null : z))}
+            />
+            {!ficha && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-hero-soft px-5 py-3">
+                <label htmlFor="zona" className="text-xs text-hero-muted">
+                  O elige de la lista
+                </label>
+                <select
+                  id="zona"
+                  value={zona ?? ""}
+                  onChange={(e) => setZona(e.target.value || null)}
+                  className="h-9 rounded-md border border-hero-soft bg-hero px-2 text-sm text-hero-foreground"
+                >
+                  <option value="">Cualquier lugar</option>
+                  {NOMBRES_ZONAS.filter((z) => conteoZona[z]).map((z) => (
+                    <option key={z} value={z}>
+                      {z} ({conteoZona[z]})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </section>
+        </div>
 
         <section
           aria-label={ficha ? "Ficha de la seña" : "Forma de la mano y resultados"}
-          className="space-y-6"
+          className="flex flex-col gap-4"
         >
           {ficha ? (
-            <Ficha ficha={ficha} fotos={fotos} />
+            <>
+              <div className={CABECERA}>
+                <span className={PESTANA_ACTIVA}>Ficha de la seña</span>
+              </div>
+              <div className="flex flex-1 flex-col gap-6">
+                <Ficha ficha={ficha} fotos={fotos} />
+              </div>
+            </>
           ) : (
             <>
-              <div role="tablist" aria-label="Búsqueda" className="flex border-b border-border">
+              <div role="tablist" aria-label="Búsqueda" className={CABECERA}>
                 {(
                   [
                     ["buscar", "Buscar"],
@@ -233,7 +246,7 @@ function AvatarView() {
                 ))}
               </div>
               {pestana === "buscar" ? (
-                <>
+                <div className="flex flex-1 flex-col gap-6">
                   <div className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-border">
                     <p className="section-label">2 · ¿Qué forma tiene la mano?</p>
                     <div
@@ -299,7 +312,7 @@ function AvatarView() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-3 rounded-xl bg-card p-4 shadow-sm ring-1 ring-border">
+                  <div className="mt-auto flex items-center justify-between gap-3 rounded-xl bg-card p-4 shadow-sm ring-1 ring-border">
                     <p className="text-sm text-muted-foreground">
                       {cargando
                         ? "Buscando…"
@@ -312,9 +325,9 @@ function AvatarView() {
                       <ArrowRight />
                     </Button>
                   </div>
-                </>
+                </div>
               ) : (
-                <div className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-border">
+                <div className="flex flex-1 flex-col rounded-xl bg-card p-4 shadow-sm ring-1 ring-border">
                   <p className="text-xs text-muted-foreground">
                     {[
                       mano && `Mano ${mano}`,
@@ -364,12 +377,14 @@ function AvatarView() {
                     ))}
                   </div>
                   {resultados && (
-                    <Paginador
-                      pagina={pagina}
-                      total={resultados.length}
-                      porPagina={POR_PAGINA}
-                      onCambiar={setPagina}
-                    />
+                    <div className="mt-auto">
+                      <Paginador
+                        pagina={pagina}
+                        total={resultados.length}
+                        porPagina={POR_PAGINA}
+                        onCambiar={setPagina}
+                      />
+                    </div>
                   )}
                 </div>
               )}
