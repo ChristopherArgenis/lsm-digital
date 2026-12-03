@@ -62,6 +62,7 @@ const ZONAS: [string, V3, V3][] = [
 export const NOMBRES_ZONAS = [...new Set(ZONAS.map((z) => z[0]))];
 
 const MAX_BRILLOS = 16;
+const PARPADO = 0.08; // apertura del párpado superior (radianes)
 const NARANJA = 0xff7a00;
 const AZUL = 0x3b82f6;
 const HOVER = 0xff9a3c;
@@ -202,70 +203,57 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         clearcoat: 0.06,
         clearcoatRoughness: 0.6,
       });
-      const labios = mat({
-        color: 0xc27a6e,
-        roughness: 0.42,
-        clearcoat: 0.2,
-        clearcoatRoughness: 0.4,
+      // La cara lleva colores por vértice (labios, fosas nasales, un poco de rubor)
+      const pielCara = mat({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.5,
+        sheen: 0.5,
+        sheenColor: new THREE.Color(0xffcdb2),
+        sheenRoughness: 0.5,
+        clearcoat: 0.06,
+        clearcoatRoughness: 0.6,
       });
       const pelo = mat({
-        color: 0xa4441c,
-        roughness: 0.55,
-        sheen: 1,
-        sheenColor: new THREE.Color(0xff9a5a),
-        sheenRoughness: 0.3,
+        color: 0x15110f,
+        roughness: 0.6,
+        sheen: 0.8,
+        sheenColor: new THREE.Color(0x4a4038),
+        sheenRoughness: 0.35,
       });
-      const ceja = mat({ color: 0x7a3418, roughness: 0.8 });
-      // Tejido del chaleco: trenzas verticales dibujadas en un canvas
+      const ceja = mat({ color: 0x141110, roughness: 0.85 });
+      const playera = mat({
+        color: 0x2f4b63,
+        roughness: 0.9,
+        sheen: 0.5,
+        sheenColor: new THREE.Color(0x7c9bb8),
+        sheenRoughness: 0.8,
+      });
+      const resorteMat = mat({ color: 0x263d52, roughness: 0.9 });
+      // Mezclilla: líneas diagonales finas dibujadas en un canvas
       const lienzo = document.createElement("canvas");
-      lienzo.width = 128;
-      lienzo.height = 128;
+      lienzo.width = lienzo.height = 64;
       const g2 = lienzo.getContext("2d")!;
-      g2.fillStyle = "#a59379";
-      g2.fillRect(0, 0, 128, 128);
-      for (let x = 0; x < 128; x += 32) {
-        g2.fillStyle = "#8c7b62";
-        g2.fillRect(x, 0, 4, 128);
-        for (let y = 0; y < 128; y += 16) {
-          g2.strokeStyle = "#bba98d";
-          g2.lineWidth = 5;
-          g2.beginPath();
-          g2.moveTo(x + 9, y);
-          g2.bezierCurveTo(x + 9, y + 8, x + 25, y + 8, x + 25, y + 16);
-          g2.stroke();
-          g2.strokeStyle = "#7f6e57";
-          g2.lineWidth = 3;
-          g2.beginPath();
-          g2.moveTo(x + 25, y);
-          g2.bezierCurveTo(x + 25, y + 8, x + 9, y + 8, x + 9, y + 16);
-          g2.stroke();
-        }
+      g2.fillStyle = "#4d6688";
+      g2.fillRect(0, 0, 64, 64);
+      for (let k = -64; k < 64; k += 3) {
+        g2.strokeStyle = k % 2 ? "#5a7498" : "#3f5677";
+        g2.lineWidth = 1;
+        g2.beginPath();
+        g2.moveTo(k, 64);
+        g2.lineTo(k + 64, 0);
+        g2.stroke();
       }
-      const tejido = new THREE.CanvasTexture(lienzo);
-      tejido.colorSpace = THREE.SRGBColorSpace;
-      tejido.wrapS = tejido.wrapT = THREE.RepeatWrapping;
-      tejido.repeat.set(9, 5);
-      tejido.anisotropy = 4;
-      const chaleco = mat({
-        map: tejido,
-        roughness: 0.95,
-        sheen: 0.6,
-        sheenColor: new THREE.Color(0xd8c7a8),
-      });
-      const camisa = mat({
-        color: 0xe6e9ef,
-        roughness: 0.75,
-        sheen: 0.4,
-        sheenColor: new THREE.Color(0xffffff),
-      });
+      const denim = new THREE.CanvasTexture(lienzo);
+      denim.colorSpace = THREE.SRGBColorSpace;
+      denim.wrapS = denim.wrapT = THREE.RepeatWrapping;
+      denim.repeat.set(6, 12);
       const pantalon = mat({
-        color: 0x7c8291,
-        roughness: 0.85,
+        map: denim,
+        roughness: 0.9,
         sheen: 0.3,
-        sheenColor: new THREE.Color(0xc9cfdc),
+        sheenColor: new THREE.Color(0x9fb3d1),
       });
-      const cinturon = mat({ color: 0x1f2430, roughness: 0.5, clearcoat: 0.3 });
-      const hebilla = mat({ color: 0xc9a13b, roughness: 0.3, metalness: 0.9 });
       const zapato = mat({ color: 0xf0eee8, roughness: 0.45, clearcoat: 0.4 });
       const suela = mat({ color: 0x8b8479, roughness: 0.9 });
       const esclera = new THREE.MeshPhysicalMaterial({
@@ -274,7 +262,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         clearcoat: 1,
       });
       const iris = new THREE.MeshPhysicalMaterial({
-        color: 0x3f6f9a,
+        color: 0x5a3820,
         roughness: 0.3,
         clearcoat: 1,
       });
@@ -322,137 +310,123 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         return t;
       };
 
-      // ---------- Cabeza ----------
-      const gCabeza = new THREE.SphereGeometry(0.44, 96, 72);
+      // ---------- Cabeza: rasgos esculpidos en la propia malla ----------
+      // (cuencas de los ojos, arco de las cejas, nariz, labios, barbilla y pómulos)
+      const gauss = (dx: number, dy: number, sx: number, sy: number) =>
+        Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
+      const gCabeza = new THREE.SphereGeometry(0.44, 180, 140);
       const pos = gCabeza.attributes["position"] as T.BufferAttribute;
+      const colores = new Float32Array(pos.count * 3);
+      const cPiel = new THREE.Color(0xe2ae8e);
+      const cLabio = new THREE.Color(0xb26a5e);
+      const cFosa = new THREE.Color(0x5e3326);
+      const cRubor = new THREE.Color(0xdc8f7b);
+      const c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i);
-        let x = pos.getX(i),
-          z = pos.getZ(i);
-        if (y < 0) {
-          const t = -y / 0.44;
-          x *= 1 - 0.22 * t * t; // mandíbula más angosta
-          z *= 1 - 0.08 * t;
+        const Y = pos.getY(i);
+        let X = pos.getX(i),
+          Z = pos.getZ(i);
+        if (Y < 0) {
+          const t = -Y / 0.44;
+          X *= 1 - 0.2 * t * t; // mandíbula
+          Z *= 1 - 0.08 * t;
         }
-        if (z < 0) z *= 0.94;
-        if (z > 0 && y > 0.05) z *= 0.97; // frente un poco plana
-        // pómulos
-        const pom =
-          Math.exp(-((y + 0.05) ** 2) / 0.006) * Math.exp(-((Math.abs(x) - 0.24) ** 2) / 0.006);
-        x *= 1 + 0.04 * pom;
-        z *= 1 + 0.03 * pom;
-        pos.setXYZ(i, x * 0.94, y * (y < 0 ? 1.08 : 1.2), z);
+        if (Z < 0) Z *= 0.94;
+        X *= 0.87;
+        const fr = Math.max(0, Z / 0.44) ** 2; // solo la cara (frente)
+        const ax = Math.abs(X);
+        let dz = 0;
+        dz -= 0.05 * gauss(ax - 0.128, Y - 0.045, 0.07, 0.048); // cuencas
+        dz += 0.018 * gauss(ax - 0.125, Y - 0.115, 0.095, 0.03); // arco de las cejas
+        dz += 0.045 * gauss(X, Y + 0.01, 0.017, 0.08) * (Y < 0.05 ? 1 : 0.35); // dorso de la nariz
+        dz += 0.065 * gauss(X, Y + 0.07, 0.03, 0.028); // punta
+        dz += 0.026 * gauss(ax - 0.04, Y + 0.085, 0.022, 0.02); // aletas
+        dz -= 0.012 * gauss(ax - 0.02, Y + 0.1, 0.012, 0.008); // fosas
+        dz += 0.02 * gauss(X, Y + 0.15, 0.058, 0.017); // labio superior
+        dz += 0.022 * gauss(X, Y + 0.193, 0.052, 0.018); // labio inferior
+        dz -= 0.008 * gauss(X, Y + 0.173, 0.055, 0.006); // línea de la boca
+        dz -= 0.01 * gauss(X, Y + 0.25, 0.05, 0.025); // hueco bajo el labio
+        dz += 0.03 * gauss(X, Y + 0.33, 0.075, 0.05); // barbilla
+        dz += 0.02 * gauss(ax - 0.21, Y + 0.02, 0.055, 0.05); // pómulos
+        Z += dz * fr;
+        pos.setXYZ(i, X, Y * (Y < 0 ? 1.08 : 1.2), Z);
+        c.copy(cPiel);
+        const wl =
+          Math.max(gauss(X, Y + 0.152, 0.05, 0.011), gauss(X, Y + 0.193, 0.046, 0.013)) * fr;
+        c.lerp(cLabio, Math.min(1, wl * 2.4));
+        c.lerp(cRubor, gauss(ax - 0.2, Y + 0.07, 0.065, 0.05) * fr * 0.2);
+        c.lerp(cFosa, gauss(ax - 0.02, Y + 0.1, 0.01, 0.007) * fr * 0.85);
+        colores.set([c.r, c.g, c.b], i * 3);
       }
+      gCabeza.setAttribute("color", new THREE.BufferAttribute(colores, 3));
       gCabeza.computeVertexNormals();
       const cabeza = new THREE.Group();
       cabeza.position.set(0, CABEZA_Y, 0);
       cabeza.scale.setScalar(CABEZA_K);
       cuerpo.add(cabeza);
-      pon(gCabeza, piel, 0, 0, 0, cabeza);
+      pon(gCabeza, pielCara, 0, 0, 0, cabeza);
 
-      // Nariz: puente + punta + aletas
-      const nariz = pon(new THREE.SphereGeometry(0.04, 32, 24), piel, 0, -0.072, 0.44, cabeza);
-      nariz.scale.set(1, 1.1, 1.1);
-      const puente = pon(
-        new THREE.CylinderGeometry(0.017, 0.027, 0.14, 20),
-        piel,
-        0,
-        0.0,
-        0.432,
-        cabeza,
-      );
-      puente.rotation.x = -0.32;
-      for (const s of [-1, 1]) {
-        const aleta = pon(
-          new THREE.SphereGeometry(0.022, 20, 16),
-          piel,
-          0.03 * s,
-          -0.085,
-          0.42,
-          cabeza,
-        );
-        aleta.scale.set(1, 0.8, 1);
-        const fosa = pon(
-          new THREE.SphereGeometry(0.009, 12, 8),
-          new THREE.MeshBasicMaterial({ color: 0x3b2116 }),
-          0.018 * s,
-          -0.099,
-          0.445,
-          cabeza,
-        );
-        fosa.scale.set(1.2, 0.6, 1);
-      }
-
-      // Labios
-      const labioSup = pon(
-        new THREE.CapsuleGeometry(0.019, 0.075, 8, 24),
-        labios,
-        0,
-        -0.19,
-        0.412,
-        cabeza,
-      );
-      labioSup.rotation.z = Math.PI / 2;
-      labioSup.scale.set(1, 1, 0.75);
-      const labioInf = pon(
-        new THREE.CapsuleGeometry(0.023, 0.065, 8, 24),
-        labios,
-        0,
-        -0.218,
-        0.405,
-        cabeza,
-      );
-      labioInf.rotation.z = Math.PI / 2;
-      labioInf.scale.set(1, 1, 0.8);
-
-      // Ojos (con párpado que parpadea), cejas y pestañas
+      // Ojos dentro de las cuencas, con párpado superior (parpadea) e inferior
       const ojos: T.Group[] = [];
       for (const s of [-1, 1]) {
         const ojo = new THREE.Group();
-        ojo.position.set(0.145 * s, 0.045, 0.362);
+        ojo.position.set(0.128 * s, 0.054, 0.346);
         cabeza.add(ojo);
-        const bola = pon(new THREE.SphereGeometry(0.06, 40, 32), esclera, 0, 0, 0, ojo);
-        bola.castShadow = false;
-        pon(new THREE.CircleGeometry(0.031, 40), iris, 0, 0, 0.0605, ojo).castShadow = false;
-        pon(new THREE.CircleGeometry(0.014, 32), pupila, 0, 0, 0.0612, ojo).castShadow = false;
-        pon(new THREE.CircleGeometry(0.0085, 16), brilloOjo, 0.011, 0.014, 0.0656, ojo).castShadow =
+        pon(new THREE.SphereGeometry(0.046, 40, 32), esclera, 0, 0, 0, ojo).castShadow = false;
+        pon(new THREE.CircleGeometry(0.0225, 40), iris, 0, 0, 0.0462, ojo).castShadow = false;
+        pon(new THREE.CircleGeometry(0.0098, 32), pupila, 0, 0, 0.0466, ojo).castShadow = false;
+        pon(new THREE.CircleGeometry(0.0042, 16), brilloOjo, 0.006, 0.007, 0.0469, ojo).castShadow =
           false;
-        // párpado superior: casquete de piel que baja al parpadear
         const parpado = pon(
-          new THREE.SphereGeometry(0.0675, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.36),
+          new THREE.SphereGeometry(0.0485, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.35),
           piel,
           0,
           0,
           0,
           ojo,
         );
-        parpado.rotation.x = -0.22;
+        parpado.rotation.x = PARPADO;
         parpado.userData["parpado"] = true;
-        ojos.push(ojo);
-        const pest = pon(
-          new THREE.TorusGeometry(0.066, 0.005, 8, 32, Math.PI * 0.85),
-          ceja,
+        const inferior = pon(
+          new THREE.SphereGeometry(0.048, 40, 12, 0, Math.PI * 2, Math.PI * 0.66, Math.PI * 0.34),
+          piel,
           0,
-          0.004,
-          0.012,
+          0,
+          0,
           ojo,
         );
-        pest.rotation.set(-0.15, 0, Math.PI * 0.075);
-        // ceja: tubo curvo
-        const curva = new THREE.CatmullRomCurve3([
-          v(0.065 * s, 0.135, 0.405),
-          v(0.145 * s, 0.162, 0.405),
-          v(0.225 * s, 0.135, 0.35),
-        ]);
-        pon(new THREE.TubeGeometry(curva, 24, 0.0095, 10, false), ceja, 0, 0, 0, cabeza);
+        inferior.rotation.x = -0.05;
+        // línea de pestañas: sigue la orilla del párpado (y parpadea con él)
+        const pest = pon(
+          new THREE.TorusGeometry(0.0435, 0.0026, 6, 40, Math.PI),
+          ceja,
+          0,
+          0.022,
+          0,
+          parpado,
+        );
+        pest.rotation.x = Math.PI / 2;
+        ojos.push(ojo);
+        // ceja negra, más gruesa por dentro
+        for (const [r, dy] of [
+          [0.0095, 0],
+          [0.007, 0.006],
+        ] as const) {
+          const curva = new THREE.CatmullRomCurve3([
+            v(0.055 * s, 0.138 + dy, 0.412),
+            v(0.13 * s, 0.158 + dy, 0.412),
+            v(0.2 * s, 0.138, 0.37),
+          ]);
+          pon(new THREE.TubeGeometry(curva, 32, r, 10, false), ceja, 0, 0, 0, cabeza);
+        }
       }
 
       // Orejas
       for (const s of [-1, 1]) {
         const oreja = pon(
-          new THREE.TorusGeometry(0.06, 0.028, 16, 32),
+          new THREE.TorusGeometry(0.06, 0.026, 16, 32),
           piel,
-          0.405 * s,
+          0.375 * s,
           -0.01,
           -0.01,
           cabeza,
@@ -462,7 +436,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         const lobulo = pon(
           new THREE.SphereGeometry(0.045, 24, 16),
           piel,
-          0.405 * s,
+          0.375 * s,
           -0.01,
           -0.01,
           cabeza,
@@ -470,108 +444,81 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         lobulo.scale.set(0.4, 1.4, 0.9);
       }
 
-      // Cabello: casquete con volumen, nuca y fleco de lado
+      // Cabello negro, corto, plano y uniforme (pegado a la forma de la cabeza)
       const cap = pon(
-        new THREE.SphereGeometry(0.47, 72, 36, 0, Math.PI * 2, 0, Math.PI * 0.4),
+        new THREE.SphereGeometry(0.455, 96, 48, 0, Math.PI * 2, 0, Math.PI * 0.36),
         pelo,
         0,
-        0.05,
-        -0.01,
+        0.025,
+        -0.005,
         cabeza,
       );
-      cap.scale.set(0.98, 1.24, 1.04);
-      const copete = pon(new THREE.SphereGeometry(0.3, 48, 32), pelo, 0.05, 0.43, 0.08, cabeza);
-      copete.scale.set(1.25, 0.55, 1.1);
-      copete.rotation.z = -0.15;
+      cap.scale.set(0.905, 1.2, 1.02);
       const nuca = pon(
-        new THREE.SphereGeometry(0.47, 64, 40, Math.PI, Math.PI, 0, Math.PI * 0.62),
+        new THREE.SphereGeometry(0.455, 96, 48, Math.PI, Math.PI, 0, Math.PI * 0.6),
         pelo,
         0,
-        0.02,
-        -0.02,
+        0.01,
+        -0.012,
         cabeza,
       );
-      nuca.scale.set(0.99, 1.2, 1.04);
+      nuca.scale.set(0.905, 1.19, 1.02);
       for (const s of [-1, 1]) {
         const lado = pon(
-          new THREE.SphereGeometry(0.16, 32, 24),
+          new THREE.SphereGeometry(0.16, 40, 24),
           pelo,
-          0.35 * s,
-          0.16,
-          0.03,
+          0.36 * s,
+          0.17,
+          -0.03,
           cabeza,
         );
-        lado.scale.set(0.5, 1, 1.25);
+        lado.scale.set(0.2, 0.75, 1.15);
+        const patilla = pon(
+          new THREE.SphereGeometry(0.05, 24, 16),
+          pelo,
+          0.372 * s,
+          0.03,
+          0.06,
+          cabeza,
+        );
+        patilla.scale.set(0.25, 1, 0.55);
       }
 
       // ---------- Cuerpo (proporciones de adulto: ~7.5 cabezas de alto) ----------
       tramo(v(0, 3.55, 0), v(0, 3.8, 0.005), 0.08, 0.072, piel); // cuello
       const torso = torno(
         [
-          [0, 2.45],
-          [0.25, 2.46],
-          [0.255, 2.6],
-          [0.26, 2.8],
-          [0.28, 3.0],
-          [0.31, 3.18],
-          [0.33, 3.33],
-          [0.34, 3.45],
-          [0.31, 3.53],
+          [0, 2.4],
+          [0.27, 2.41],
+          [0.272, 2.6],
+          [0.272, 2.8],
+          [0.288, 3.0],
+          [0.315, 3.18],
+          [0.335, 3.33],
+          [0.345, 3.45],
+          [0.315, 3.53],
           [0.2, 3.6],
           [0.09, 3.64],
           [0, 3.65],
         ],
-        camisa,
+        playera,
         1.22,
         0.62,
       );
-      // Chaleco tejido encima (abierto arriba) y su resorte
-      const chalecoMesh = torno(
-        [
-          [0.268, 2.47],
-          [0.27, 2.6],
-          [0.275, 2.8],
-          [0.294, 3.0],
-          [0.324, 3.18],
-          [0.344, 3.33],
-          [0.354, 3.45],
-        ],
-        chaleco,
-        1.22,
-        0.62,
-      );
-      const resorte = pon(new THREE.TorusGeometry(0.27, 0.016, 10, 64), chaleco, 0, 2.5, 0);
-      resorte.rotation.x = Math.PI / 2;
-      resorte.scale.set(1.22, 0.62, 1);
-      // Escote en V: la camisa se ve por delante, con su orilla tejida
-      const v1 = new THREE.Shape();
-      v1.moveTo(-0.115, 3.47);
-      v1.lineTo(0.115, 3.47);
-      v1.lineTo(0, 3.18);
-      v1.closePath();
-      pon(new THREE.ShapeGeometry(v1), camisa, 0, 0, 0.226);
-      for (const s of [-1, 1]) {
-        const orilla = tramo(v(0.115 * s, 3.47, 0.224), v(0, 3.18, 0.226), 0.012, 0.012, chaleco);
-        orilla.scale.z = 0.6;
-        // Cuello de la camisa: dos solapas
-        const solapa = pon(
-          new THREE.BoxGeometry(0.055, 0.075, 0.01),
-          camisa,
-          0.042 * s,
-          3.65,
-          0.088,
-        );
-        solapa.rotation.set(-0.5, s * 0.35, s * -0.7);
-      }
-      const cuelloCamisa = pon(
-        new THREE.TorusGeometry(0.075, 0.018, 12, 40),
-        camisa,
+      // cuello redondo y dobladillo de la playera
+      const cuelloPlayera = pon(
+        new THREE.TorusGeometry(0.085, 0.014, 12, 48),
+        resorteMat,
         0,
-        3.66,
-        0.005,
+        3.625,
+        0.012,
       );
-      cuelloCamisa.rotation.x = Math.PI / 2 - 0.2;
-      // Pantalón: cadera y cinturón con hebilla
+      cuelloPlayera.rotation.x = Math.PI / 2 - 0.25;
+      cuelloPlayera.scale.set(1.12, 1, 1);
+      const dobladillo = pon(new THREE.TorusGeometry(0.272, 0.008, 8, 64), playera, 0, 2.41, 0);
+      dobladillo.rotation.x = Math.PI / 2;
+      dobladillo.scale.set(1.22, 0.62, 1);
+      // Pantalón de mezclilla
       const cadera = torno(
         [
           [0, 2.1],
@@ -584,27 +531,24 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         1.1,
         0.66,
       );
-      const cinto = pon(new THREE.TorusGeometry(0.266, 0.02, 10, 64), cinturon, 0, 2.49, 0);
-      cinto.rotation.x = Math.PI / 2;
-      cinto.scale.set(1.1, 0.65, 1.2);
-      pon(new THREE.BoxGeometry(0.06, 0.04, 0.015), hebilla, 0, 2.49, 0.178);
 
       for (const s of [-1, 1]) {
-        // Mangas largas blancas con puño
+        // Manga corta de la playera y brazo descubierto
         const hombro = v(0.4 * s, 3.45, 0);
+        const finManga = v(0.455 * s, 3.1, 0.0);
         const codo = v(0.5 * s, 2.82, 0.0);
         const muneca = v(0.55 * s, 2.25, 0.03);
-        tramo(hombro, codo, 0.09, 0.073, camisa);
-        tramo(codo, muneca, 0.07, 0.054, camisa);
-        const puno = pon(
-          new THREE.CylinderGeometry(0.052, 0.052, 0.05, 24),
-          camisa,
-          0.55 * s,
-          2.26,
-          0.03,
+        tramo(hombro, finManga, 0.098, 0.086, playera);
+        const bastilla = pon(
+          new THREE.TorusGeometry(0.084, 0.007, 8, 32),
+          playera,
+          finManga.x,
+          finManga.y,
+          0,
         );
-        puno.rotation.z = s * 0.1;
-        tramo(v(0.55 * s, 2.25, 0.03), v(0.555 * s, 2.19, 0.03), 0.04, 0.037, piel);
+        bastilla.rotation.set(Math.PI / 2, 0, s * 0.16);
+        tramo(v(0.45 * s, 3.15, 0), codo, 0.064, 0.054, piel);
+        tramo(codo, muneca, 0.054, 0.04, piel);
         // Mano con dedos (a escala de adulto)
         const mano = new THREE.Group();
         mano.position.set(0.56 * s, 2.11, 0.035);
@@ -772,7 +716,9 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
       let proximoParpadeo = 2.5;
       const pintar = () => {
         cuadro = requestAnimationFrame(pintar);
-        const t = reloj.getElapsedTime();
+        const dt = Math.min(reloj.getDelta(), 0.1);
+        const t = reloj.elapsedTime;
+        const k = 1 - Math.exp(-dt * 7);
         const { seleccion: sel, marcas: mk } = estado.current;
         const pulso = quieto ? 1 : 0.85 + Math.sin(t * 3.2) * 0.15;
         const lista: { n: string; color: number; i: number }[] = [];
@@ -789,7 +735,6 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         if (!quieto) {
           // respiración, balanceo suave y parpadeo
           torso.scale.y = 1 + Math.sin(t * 1.6) * 0.006;
-          chalecoMesh.scale.y = torso.scale.y;
           cabeza.rotation.y = Math.sin(t * 0.5) * 0.06;
           cabeza.rotation.x = Math.sin(t * 0.37) * 0.025;
           if (!sobre) cuerpo.rotation.y = Math.sin(t * 0.35) * 0.1;
@@ -798,7 +743,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           if (fase >= 0.16) proximoParpadeo = t + 2.5 + Math.random() * 3;
           for (const ojo of ojos)
             ojo.children.forEach((c) => {
-              if (c.userData["parpado"]) c.rotation.x = -0.22 + cierre * 1.2;
+              if (c.userData["parpado"]) c.rotation.x = PARPADO + cierre * 1.05;
             });
         }
         cadera.updateMatrixWorld();
@@ -811,12 +756,14 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           animando = true;
         }
         if (animando) {
-          controles.target.lerp(meta.target, 0.12);
-          const dir = camara.position.clone().sub(controles.target).normalize();
+          controles.target.lerp(meta.target, k);
+          const dir = camara.position.clone().sub(controles.target);
+          if (meta === CARA) dir.y *= 1 - k;
+          dir.normalize();
           const dist = THREE.MathUtils.lerp(
             camara.position.distanceTo(controles.target),
             meta.dist,
-            0.12,
+            k,
           );
           camara.position.copy(controles.target).addScaledVector(dir, dist);
           if (controles.target.distanceTo(meta.target) < 0.01 && Math.abs(dist - meta.dist) < 0.02)
