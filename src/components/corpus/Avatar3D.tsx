@@ -21,39 +21,43 @@ type Props = {
 type V3 = [number, number, number];
 // Cada zona es un elipsoide [centro, radios] en el espacio del cuerpo (y hacia arriba, z al frente).
 // Las zonas con lado (ojo, mejilla, hombro…) aparecen dos veces con el mismo nombre.
+// La cabeza se modela a escala 1 y luego se reduce (CABEZA_K) para tener proporciones de adulto;
+// sus zonas se escriben en coordenadas de la cabeza y se llevan al cuerpo con enCabeza().
+const CABEZA_Y = 3.97;
+const CABEZA_K = 0.5;
+const enCabeza = (n: string, c: V3, r: V3): [string, V3, V3] => [
+  n,
+  [c[0] * CABEZA_K, CABEZA_Y + c[1] * CABEZA_K, c[2] * CABEZA_K],
+  [r[0] * CABEZA_K, r[1] * CABEZA_K, r[2] * CABEZA_K],
+];
+const lados = (n: string, c: V3, r: V3, f = enCabeza): [string, V3, V3][] => [
+  f(n, c, r),
+  f(n, [-c[0], c[1], c[2]], r),
+];
+const directo = (n: string, c: V3, r: V3): [string, V3, V3] => [n, c, r];
 const ZONAS: [string, V3, V3][] = [
-  ["Cabeza", [0, 4.1, -0.04], [0.52, 0.24, 0.52]],
-  ["Frente", [0, 3.92, 0.4], [0.26, 0.085, 0.12]],
-  ["Ceja", [0.15, 3.815, 0.42], [0.095, 0.034, 0.07]],
-  ["Ceja", [-0.15, 3.815, 0.42], [0.095, 0.034, 0.07]],
-  ["Sien", [0.37, 3.79, 0.24], [0.08, 0.09, 0.11]],
-  ["Sien", [-0.37, 3.79, 0.24], [0.08, 0.09, 0.11]],
-  ["Ojo", [0.15, 3.735, 0.42], [0.08, 0.05, 0.07]],
-  ["Ojo", [-0.15, 3.735, 0.42], [0.08, 0.05, 0.07]],
-  ["Oreja", [0.46, 3.67, -0.01], [0.07, 0.13, 0.11]],
-  ["Oreja", [-0.46, 3.67, -0.01], [0.07, 0.13, 0.11]],
-  ["Nariz", [0, 3.63, 0.47], [0.06, 0.09, 0.07]],
-  ["Mejilla", [0.25, 3.58, 0.37], [0.1, 0.08, 0.09]],
-  ["Mejilla", [-0.25, 3.58, 0.37], [0.1, 0.08, 0.09]],
-  ["Boca", [0, 3.495, 0.42], [0.1, 0.045, 0.06]],
-  ["Barbilla", [0, 3.37, 0.35], [0.12, 0.07, 0.09]],
-  ["Cara", [0, 3.63, 0.36], [0.38, 0.36, 0.16]],
-  ["Cuello", [0, 3.17, 0.03], [0.18, 0.13, 0.2]],
-  ["Hombro", [0.55, 2.87, 0], [0.18, 0.15, 0.22]],
-  ["Hombro", [-0.55, 2.87, 0], [0.18, 0.15, 0.22]],
-  ["Pecho", [0, 2.6, 0.26], [0.44, 0.23, 0.17]],
-  ["Plexo", [0, 2.31, 0.26], [0.16, 0.09, 0.1]],
-  ["Abdomen", [0, 2.09, 0.24], [0.32, 0.14, 0.14]],
-  ["Cintura", [0, 1.87, 0.17], [0.46, 0.07, 0.3]],
-  ["Cadera", [0.36, 1.72, 0.06], [0.17, 0.13, 0.28]],
-  ["Cadera", [-0.36, 1.72, 0.06], [0.17, 0.13, 0.28]],
-  ["Espalda", [0, 2.5, -0.27], [0.48, 0.42, 0.15]],
-  ["Brazo", [0.72, 2.32, 0.02], [0.15, 0.48, 0.15]],
-  ["Brazo", [-0.72, 2.32, 0.02], [0.15, 0.48, 0.15]],
-  ["Muñeca", [0.86, 1.73, 0.06], [0.085, 0.055, 0.085]],
-  ["Muñeca", [-0.86, 1.73, 0.06], [0.085, 0.055, 0.085]],
-  ["Mano", [0.885, 1.55, 0.07], [0.1, 0.15, 0.09]],
-  ["Mano", [-0.885, 1.55, 0.07], [0.1, 0.15, 0.09]],
+  enCabeza("Cabeza", [0, 0.44, -0.04], [0.54, 0.26, 0.54]),
+  enCabeza("Frente", [0, 0.25, 0.4], [0.27, 0.09, 0.13]),
+  ...lados("Ceja", [0.15, 0.14, 0.42], [0.095, 0.035, 0.07]),
+  ...lados("Sien", [0.36, 0.11, 0.24], [0.08, 0.09, 0.11]),
+  ...lados("Ojo", [0.15, 0.05, 0.42], [0.08, 0.05, 0.07]),
+  ...lados("Oreja", [0.42, -0.01, -0.01], [0.07, 0.14, 0.11]),
+  enCabeza("Nariz", [0, -0.05, 0.47], [0.06, 0.09, 0.07]),
+  ...lados("Mejilla", [0.25, -0.1, 0.37], [0.1, 0.08, 0.09]),
+  enCabeza("Boca", [0, -0.2, 0.42], [0.1, 0.045, 0.06]),
+  enCabeza("Barbilla", [0, -0.36, 0.33], [0.12, 0.07, 0.09]),
+  enCabeza("Cara", [0, -0.05, 0.36], [0.38, 0.38, 0.16]),
+  directo("Cuello", [0, 3.67, 0.03], [0.09, 0.08, 0.11]),
+  ...lados("Hombro", [0.41, 3.48, 0], [0.12, 0.1, 0.13], directo),
+  directo("Pecho", [0, 3.26, 0.17], [0.31, 0.15, 0.11]),
+  directo("Plexo", [0, 2.97, 0.17], [0.09, 0.06, 0.07]),
+  directo("Abdomen", [0, 2.72, 0.16], [0.19, 0.12, 0.08]),
+  directo("Cintura", [0, 2.49, 0.1], [0.34, 0.045, 0.22]),
+  ...lados("Cadera", [0.24, 2.33, 0.08], [0.12, 0.09, 0.18], directo),
+  directo("Espalda", [0, 3.1, -0.17], [0.34, 0.36, 0.09]),
+  ...lados("Brazo", [0.5, 2.85, 0], [0.09, 0.6, 0.1], directo),
+  ...lados("Muñeca", [0.55, 2.22, 0.03], [0.05, 0.035, 0.05], directo),
+  ...lados("Mano", [0.56, 2.06, 0.035], [0.06, 0.12, 0.06], directo),
 ];
 export const NOMBRES_ZONAS = [...new Set(ZONAS.map((z) => z[0]))];
 
@@ -136,25 +140,24 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
       escena.environmentIntensity = 0.45;
 
       const camara = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-      camara.position.set(0, 2.35, 9.4);
+      camara.position.set(0, 2.3, 8.9);
 
-      escena.add(new THREE.HemisphereLight(0xfff4e6, 0x26345e, 0.9));
-      const sol = new THREE.DirectionalLight(0xfff1e0, 2.4);
-      sol.position.set(2.5, 6, 4.5);
-      sol.castShadow = true;
-      sol.shadow.mapSize.set(1024, 1024);
-      sol.shadow.camera.left = -2;
-      sol.shadow.camera.right = 2;
-      sol.shadow.camera.top = 5;
-      sol.shadow.camera.bottom = -0.5;
-      sol.shadow.bias = -0.0005;
-      sol.shadow.radius = 6;
-      escena.add(sol);
-      const relleno = new THREE.DirectionalLight(0xbfd2ff, 0.7);
-      relleno.position.set(-4, 3, 2);
+      // Luz de foco cálida desde arriba (con penumbra suave) + luz difusa de relleno y contraluz.
+      escena.add(new THREE.HemisphereLight(0xf4f1ff, 0x1a2140, 0.55));
+      const foco = new THREE.SpotLight(0xfff0da, 200, 0, 0.3, 0.9, 2);
+      foco.position.set(1.2, 9, 4.5);
+      foco.target.position.set(0, 2, 0);
+      escena.add(foco.target);
+      foco.castShadow = true;
+      foco.shadow.mapSize.set(2048, 2048);
+      foco.shadow.bias = -0.0004;
+      foco.shadow.radius = 5;
+      escena.add(foco);
+      const relleno = new THREE.DirectionalLight(0xcfdcff, 0.45);
+      relleno.position.set(-4, 3, 3);
       escena.add(relleno);
-      const contra = new THREE.DirectionalLight(0xffd7a8, 1.6);
-      contra.position.set(-1.5, 4.5, -5);
+      const contra = new THREE.DirectionalLight(0xffe2c0, 1.2);
+      contra.position.set(-1.5, 5, -5);
       escena.add(contra);
 
       // ---------- Materiales (todos llevan el brillo de zona) ----------
@@ -191,51 +194,87 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         return m;
       };
       const piel = mat({
-        color: 0xd9a57c,
-        roughness: 0.55,
-        sheen: 0.6,
-        sheenColor: new THREE.Color(0xffc7a6),
+        color: 0xe6b394,
+        roughness: 0.52,
+        sheen: 0.5,
+        sheenColor: new THREE.Color(0xffcdb2),
         sheenRoughness: 0.5,
-        clearcoat: 0.08,
+        clearcoat: 0.06,
         clearcoatRoughness: 0.6,
       });
       const labios = mat({
-        color: 0xb4605a,
-        roughness: 0.38,
-        clearcoat: 0.25,
+        color: 0xc27a6e,
+        roughness: 0.42,
+        clearcoat: 0.2,
         clearcoatRoughness: 0.4,
       });
       const pelo = mat({
-        color: 0x2b1a12,
-        roughness: 0.62,
+        color: 0xa4441c,
+        roughness: 0.55,
         sheen: 1,
-        sheenColor: new THREE.Color(0x6b4430),
-        sheenRoughness: 0.35,
+        sheenColor: new THREE.Color(0xff9a5a),
+        sheenRoughness: 0.3,
       });
-      const ceja = mat({ color: 0x24150e, roughness: 0.8 });
-      const playera = mat({
-        color: 0x2f55d4,
-        roughness: 0.85,
-        sheen: 0.5,
-        sheenColor: new THREE.Color(0x7d9bff),
-        sheenRoughness: 0.8,
+      const ceja = mat({ color: 0x7a3418, roughness: 0.8 });
+      // Tejido del chaleco: trenzas verticales dibujadas en un canvas
+      const lienzo = document.createElement("canvas");
+      lienzo.width = 128;
+      lienzo.height = 128;
+      const g2 = lienzo.getContext("2d")!;
+      g2.fillStyle = "#a59379";
+      g2.fillRect(0, 0, 128, 128);
+      for (let x = 0; x < 128; x += 32) {
+        g2.fillStyle = "#8c7b62";
+        g2.fillRect(x, 0, 4, 128);
+        for (let y = 0; y < 128; y += 16) {
+          g2.strokeStyle = "#bba98d";
+          g2.lineWidth = 5;
+          g2.beginPath();
+          g2.moveTo(x + 9, y);
+          g2.bezierCurveTo(x + 9, y + 8, x + 25, y + 8, x + 25, y + 16);
+          g2.stroke();
+          g2.strokeStyle = "#7f6e57";
+          g2.lineWidth = 3;
+          g2.beginPath();
+          g2.moveTo(x + 25, y);
+          g2.bezierCurveTo(x + 25, y + 8, x + 9, y + 8, x + 9, y + 16);
+          g2.stroke();
+        }
+      }
+      const tejido = new THREE.CanvasTexture(lienzo);
+      tejido.colorSpace = THREE.SRGBColorSpace;
+      tejido.wrapS = tejido.wrapT = THREE.RepeatWrapping;
+      tejido.repeat.set(9, 5);
+      tejido.anisotropy = 4;
+      const chaleco = mat({
+        map: tejido,
+        roughness: 0.95,
+        sheen: 0.6,
+        sheenColor: new THREE.Color(0xd8c7a8),
       });
-      const cuello = mat({ color: 0x2647b4, roughness: 0.85 });
+      const camisa = mat({
+        color: 0xe6e9ef,
+        roughness: 0.75,
+        sheen: 0.4,
+        sheenColor: new THREE.Color(0xffffff),
+      });
       const pantalon = mat({
-        color: 0x1d2540,
-        roughness: 0.9,
+        color: 0x7c8291,
+        roughness: 0.85,
         sheen: 0.3,
-        sheenColor: new THREE.Color(0x52608f),
+        sheenColor: new THREE.Color(0xc9cfdc),
       });
-      const tenis = mat({ color: 0xf2efe8, roughness: 0.7 });
-      const suela = mat({ color: 0x3a3a3a, roughness: 0.9 });
+      const cinturon = mat({ color: 0x1f2430, roughness: 0.5, clearcoat: 0.3 });
+      const hebilla = mat({ color: 0xc9a13b, roughness: 0.3, metalness: 0.9 });
+      const zapato = mat({ color: 0xf0eee8, roughness: 0.45, clearcoat: 0.4 });
+      const suela = mat({ color: 0x8b8479, roughness: 0.9 });
       const esclera = new THREE.MeshPhysicalMaterial({
         color: 0xf8f4ef,
         roughness: 0.15,
         clearcoat: 1,
       });
       const iris = new THREE.MeshPhysicalMaterial({
-        color: 0x5b3a22,
+        color: 0x3f6f9a,
         roughness: 0.3,
         clearcoat: 1,
       });
@@ -306,7 +345,8 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
       }
       gCabeza.computeVertexNormals();
       const cabeza = new THREE.Group();
-      cabeza.position.set(0, 3.68, 0);
+      cabeza.position.set(0, CABEZA_Y, 0);
+      cabeza.scale.setScalar(CABEZA_K);
       cuerpo.add(cabeza);
       pon(gCabeza, piel, 0, 0, 0, cabeza);
 
@@ -371,10 +411,10 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         const ojo = new THREE.Group();
         ojo.position.set(0.145 * s, 0.045, 0.362);
         cabeza.add(ojo);
-        const bola = pon(new THREE.SphereGeometry(0.064, 40, 32), esclera, 0, 0, 0, ojo);
+        const bola = pon(new THREE.SphereGeometry(0.06, 40, 32), esclera, 0, 0, 0, ojo);
         bola.castShadow = false;
-        pon(new THREE.CircleGeometry(0.035, 40), iris, 0, 0, 0.0645, ojo).castShadow = false;
-        pon(new THREE.CircleGeometry(0.016, 32), pupila, 0, 0, 0.0652, ojo).castShadow = false;
+        pon(new THREE.CircleGeometry(0.031, 40), iris, 0, 0, 0.0605, ojo).castShadow = false;
+        pon(new THREE.CircleGeometry(0.014, 32), pupila, 0, 0, 0.0612, ojo).castShadow = false;
         pon(new THREE.CircleGeometry(0.0085, 16), brilloOjo, 0.011, 0.014, 0.0656, ojo).castShadow =
           false;
         // párpado superior: casquete de piel que baja al parpadear
@@ -404,7 +444,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           v(0.145 * s, 0.162, 0.405),
           v(0.225 * s, 0.135, 0.35),
         ]);
-        pon(new THREE.TubeGeometry(curva, 24, 0.0115, 10, false), ceja, 0, 0, 0, cabeza);
+        pon(new THREE.TubeGeometry(curva, 24, 0.0095, 10, false), ceja, 0, 0, 0, cabeza);
       }
 
       // Orejas
@@ -464,63 +504,112 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         lado.scale.set(0.5, 1, 1.25);
       }
 
-      // ---------- Cuerpo ----------
-      tramo(v(0, 3.0, 0), v(0, 3.34, 0.01), 0.15, 0.135, piel); // cuello
-      const cuelloPlayera = pon(
-        new THREE.TorusGeometry(0.155, 0.035, 16, 48),
-        cuello,
-        0,
-        3.02,
-        0.01,
-      );
-      cuelloPlayera.rotation.x = Math.PI / 2 - 0.15;
-      cuelloPlayera.scale.set(1.15, 1, 1);
+      // ---------- Cuerpo (proporciones de adulto: ~7.5 cabezas de alto) ----------
+      tramo(v(0, 3.55, 0), v(0, 3.8, 0.005), 0.08, 0.072, piel); // cuello
       const torso = torno(
         [
-          [0.0, 1.74],
-          [0.4, 1.76],
-          [0.46, 1.9],
-          [0.43, 2.12],
-          [0.41, 2.32],
-          [0.46, 2.58],
-          [0.52, 2.78],
-          [0.5, 2.92],
-          [0.36, 3.0],
-          [0.17, 3.04],
-          [0.0, 3.05],
+          [0, 2.45],
+          [0.25, 2.46],
+          [0.255, 2.6],
+          [0.26, 2.8],
+          [0.28, 3.0],
+          [0.31, 3.18],
+          [0.33, 3.33],
+          [0.34, 3.45],
+          [0.31, 3.53],
+          [0.2, 3.6],
+          [0.09, 3.64],
+          [0, 3.65],
         ],
-        playera,
-        1.13,
-        0.64,
+        camisa,
+        1.22,
+        0.62,
       );
+      // Chaleco tejido encima (abierto arriba) y su resorte
+      const chalecoMesh = torno(
+        [
+          [0.268, 2.47],
+          [0.27, 2.6],
+          [0.275, 2.8],
+          [0.294, 3.0],
+          [0.324, 3.18],
+          [0.344, 3.33],
+          [0.354, 3.45],
+        ],
+        chaleco,
+        1.22,
+        0.62,
+      );
+      const resorte = pon(new THREE.TorusGeometry(0.27, 0.016, 10, 64), chaleco, 0, 2.5, 0);
+      resorte.rotation.x = Math.PI / 2;
+      resorte.scale.set(1.22, 0.62, 1);
+      // Escote en V: la camisa se ve por delante, con su orilla tejida
+      const v1 = new THREE.Shape();
+      v1.moveTo(-0.115, 3.47);
+      v1.lineTo(0.115, 3.47);
+      v1.lineTo(0, 3.18);
+      v1.closePath();
+      pon(new THREE.ShapeGeometry(v1), camisa, 0, 0, 0.226);
+      for (const s of [-1, 1]) {
+        const orilla = tramo(v(0.115 * s, 3.47, 0.224), v(0, 3.18, 0.226), 0.012, 0.012, chaleco);
+        orilla.scale.z = 0.6;
+        // Cuello de la camisa: dos solapas
+        const solapa = pon(
+          new THREE.BoxGeometry(0.055, 0.075, 0.01),
+          camisa,
+          0.042 * s,
+          3.65,
+          0.088,
+        );
+        solapa.rotation.set(-0.5, s * 0.35, s * -0.7);
+      }
+      const cuelloCamisa = pon(
+        new THREE.TorusGeometry(0.075, 0.018, 12, 40),
+        camisa,
+        0,
+        3.66,
+        0.005,
+      );
+      cuelloCamisa.rotation.x = Math.PI / 2 - 0.2;
+      // Pantalón: cadera y cinturón con hebilla
       const cadera = torno(
         [
-          [0.0, 1.52],
-          [0.36, 1.55],
-          [0.44, 1.68],
-          [0.44, 1.8],
-          [0.0, 1.82],
+          [0, 2.1],
+          [0.22, 2.12],
+          [0.3, 2.28],
+          [0.265, 2.47],
+          [0, 2.49],
         ],
         pantalon,
-        1.05,
+        1.1,
         0.66,
       );
-      // cinturón
-      const cinto = pon(new THREE.TorusGeometry(0.44, 0.022, 12, 64), suela, 0, 1.79, 0);
+      const cinto = pon(new THREE.TorusGeometry(0.266, 0.02, 10, 64), cinturon, 0, 2.49, 0);
       cinto.rotation.x = Math.PI / 2;
-      cinto.scale.set(1.05, 0.66, 1);
+      cinto.scale.set(1.1, 0.65, 1.2);
+      pon(new THREE.BoxGeometry(0.06, 0.04, 0.015), hebilla, 0, 2.49, 0.178);
 
       for (const s of [-1, 1]) {
-        // brazo: manga, antebrazo y mano con dedos
-        const hombro = v(0.53 * s, 2.86, 0);
-        const codo = v(0.76 * s, 2.2, 0.03);
-        const muneca = v(0.86 * s, 1.74, 0.06);
-        tramo(hombro, v(0.64 * s, 2.55, 0.01), 0.15, 0.13, playera);
-        tramo(v(0.63 * s, 2.58, 0.01), codo, 0.105, 0.088, piel);
-        tramo(codo, muneca, 0.088, 0.062, piel);
+        // Mangas largas blancas con puño
+        const hombro = v(0.4 * s, 3.45, 0);
+        const codo = v(0.5 * s, 2.82, 0.0);
+        const muneca = v(0.55 * s, 2.25, 0.03);
+        tramo(hombro, codo, 0.09, 0.073, camisa);
+        tramo(codo, muneca, 0.07, 0.054, camisa);
+        const puno = pon(
+          new THREE.CylinderGeometry(0.052, 0.052, 0.05, 24),
+          camisa,
+          0.55 * s,
+          2.26,
+          0.03,
+        );
+        puno.rotation.z = s * 0.1;
+        tramo(v(0.55 * s, 2.25, 0.03), v(0.555 * s, 2.19, 0.03), 0.04, 0.037, piel);
+        // Mano con dedos (a escala de adulto)
         const mano = new THREE.Group();
-        mano.position.set(0.875 * s, 1.63, 0.065);
-        mano.rotation.set(0.05, s * 0.35, s * 0.08);
+        mano.position.set(0.56 * s, 2.11, 0.035);
+        mano.rotation.set(0.05, s * 0.35, s * 0.06);
+        mano.scale.setScalar(0.7);
         cuerpo.add(mano);
         const palma = pon(new THREE.SphereGeometry(0.07, 32, 24), piel, 0, 0, 0, mano);
         palma.scale.set(0.95, 1.25, 0.48);
@@ -545,50 +634,58 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           mano,
         );
         pulgar.rotation.set(0.6, 0, s * 0.55);
-        // pierna, rodilla y tenis
-        tramo(v(0.21 * s, 1.66, 0), v(0.2 * s, 0.92, 0.02), 0.19, 0.135, pantalon);
-        tramo(v(0.2 * s, 0.92, 0.02), v(0.2 * s, 0.2, 0.0), 0.135, 0.1, pantalon);
-        const zapato = pon(new THREE.SphereGeometry(0.14, 40, 24), tenis, 0.2 * s, 0.1, 0.09);
-        zapato.scale.set(0.85, 0.62, 1.65);
+        // Piernas: pantalón recto
+        tramo(v(0.14 * s, 2.24, 0), v(0.13 * s, 1.18, 0.01), 0.145, 0.102, pantalon);
+        tramo(v(0.13 * s, 1.18, 0.01), v(0.128 * s, 0.16, 0), 0.102, 0.09, pantalon);
+        // Zapatos blancos
+        const z1 = pon(new THREE.SphereGeometry(0.095, 40, 24), zapato, 0.128 * s, 0.075, 0.07);
+        z1.scale.set(0.85, 0.62, 1.9);
         const planta = pon(
-          new THREE.CylinderGeometry(0.13, 0.13, 0.035, 32),
+          new THREE.CylinderGeometry(0.085, 0.085, 0.025, 32),
           suela,
-          0.2 * s,
-          0.02,
-          0.09,
+          0.12 * s,
+          0.013,
+          0.07,
         );
-        planta.scale.set(0.88, 1, 1.75);
+        planta.scale.set(0.88, 1, 1.95);
       }
 
-      // Piso con sombra suave
+      // Piso: el círculo de luz del foco se desvanece hacia la orilla
+      const lienzoPiso = document.createElement("canvas");
+      lienzoPiso.width = lienzoPiso.height = 256;
+      const gp = lienzoPiso.getContext("2d")!;
+      const grad = gp.createRadialGradient(128, 128, 20, 128, 128, 128);
+      grad.addColorStop(0, "#fff");
+      grad.addColorStop(0.55, "#888");
+      grad.addColorStop(1, "#000");
+      gp.fillStyle = grad;
+      gp.fillRect(0, 0, 256, 256);
       const piso = new THREE.Mesh(
-        new THREE.CircleGeometry(1.6, 64),
-        new THREE.ShadowMaterial({ opacity: 0.28 }),
+        new THREE.CircleGeometry(2.6, 96),
+        new THREE.MeshStandardMaterial({
+          color: 0x1f2747,
+          roughness: 0.95,
+          transparent: true,
+          alphaMap: new THREE.CanvasTexture(lienzoPiso),
+        }),
       );
       piso.rotation.x = -Math.PI / 2;
       piso.receiveShadow = true;
       escena.add(piso);
-      const halo = new THREE.Mesh(
-        new THREE.CircleGeometry(1.25, 64),
-        new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.08 }),
-      );
-      halo.rotation.x = -Math.PI / 2;
-      halo.position.y = 0.002;
-      escena.add(halo);
 
       // ---------- Controles y selección ----------
       const controles = new OrbitControls(camara, renderer.domElement);
-      controles.target.set(0, 2.2, 0);
+      controles.target.set(0, 2.15, 0);
       controles.enablePan = false;
       controles.enableDamping = true;
-      controles.minDistance = 2.6;
+      controles.minDistance = 1.1;
       controles.maxDistance = 11;
       controles.minPolarAngle = Math.PI * 0.25;
       controles.maxPolarAngle = Math.PI * 0.6;
       controles.update();
 
-      const CUERPO = { target: v(0, 2.2, 0), dist: 9.4 };
-      const CARA = { target: v(0, 3.66, 0), dist: 2.4 };
+      const CUERPO = { target: v(0, 2.12, 0), dist: 8.9 };
+      const CARA = { target: v(0, 3.98, 0), dist: 1.35 };
       let metaPrevia = CUERPO;
       let animando = false;
 
@@ -692,6 +789,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         if (!quieto) {
           // respiración, balanceo suave y parpadeo
           torso.scale.y = 1 + Math.sin(t * 1.6) * 0.006;
+          chalecoMesh.scale.y = torso.scale.y;
           cabeza.rotation.y = Math.sin(t * 0.5) * 0.06;
           cabeza.rotation.x = Math.sin(t * 0.37) * 0.025;
           if (!sobre) cuerpo.rotation.y = Math.sin(t * 0.35) * 0.1;
@@ -759,7 +857,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
     <div className={"relative " + (className ?? "")}>
       <div
         ref={caja}
-        className="absolute inset-0"
+        className="absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_55%_28%,rgba(255,236,205,0.16),transparent_70%)]"
         role="img"
         aria-label="Avatar 3D. Pasa el mouse por el cuerpo para ver cada zona y tócala para elegirla, o usa la lista de abajo."
       />
