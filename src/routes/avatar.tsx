@@ -164,11 +164,11 @@ function AvatarView() {
               {ficha ? (
                 <span className="flex gap-3 text-xs text-hero-muted">
                   <span className="flex items-center gap-1.5">
-                    <i className="size-2.5 rounded-full bg-[#f28a3c]" />
+                    <i className="size-2.5 rounded-full bg-[#2f7bff]" />
                     Mano principal
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <i className="size-2.5 rounded-full bg-[#3b82f6]" />
+                    <i className="size-2.5 rounded-full bg-[#e5e7eb]" />
                     Mano de apoyo
                   </span>
                 </span>
@@ -182,6 +182,7 @@ function AvatarView() {
               marcas={ficha ? marcasDe(ficha) : undefined}
               disponibles={opciones?.zonas.map((z) => z[0])}
               onSelect={ficha ? undefined : (z) => setZona((a) => (a === z ? null : z))}
+              forma={ficha ? (ficha.metadatos?.presencia.cm_dominante?.[0] ?? null) : mano || null}
             />
             {!ficha && (
               <div className="flex flex-wrap items-center gap-2 border-t border-hero-soft px-5 py-3">

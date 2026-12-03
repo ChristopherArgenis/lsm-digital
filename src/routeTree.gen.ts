@@ -16,6 +16,7 @@ import { Route as BuscarRouteImport } from './routes/buscar'
 import { Route as BusquedaFonologicaRouteImport } from './routes/busqueda-fonologica'
 import { Route as GlosasRouteImport } from './routes/glosas'
 import { Route as HistorialRouteImport } from './routes/historial'
+import { Route as ReconocimientoRouteImport } from './routes/reconocimiento'
 import { Route as GlosasIndexRouteImport } from './routes/glosas.index'
 import { Route as GlosasGlossIdRouteImport } from './routes/glosas.$glossId'
 
@@ -54,6 +55,11 @@ const HistorialRoute = HistorialRouteImport.update({
   path: '/historial',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReconocimientoRoute = ReconocimientoRouteImport.update({
+  id: '/reconocimiento',
+  path: '/reconocimiento',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GlosasIndexRoute = GlosasIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/busqueda-fonologica': typeof BusquedaFonologicaRoute
   '/glosas': typeof GlosasRouteWithChildren
   '/historial': typeof HistorialRoute
+  '/reconocimiento': typeof ReconocimientoRoute
   '/glosas/$glossId': typeof GlosasGlossIdRoute
   '/glosas/': typeof GlosasIndexRoute
 }
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/buscar': typeof BuscarRoute
   '/busqueda-fonologica': typeof BusquedaFonologicaRoute
   '/historial': typeof HistorialRoute
+  '/reconocimiento': typeof ReconocimientoRoute
   '/glosas/$glossId': typeof GlosasGlossIdRoute
   '/glosas': typeof GlosasIndexRoute
 }
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/busqueda-fonologica': typeof BusquedaFonologicaRoute
   '/glosas': typeof GlosasRouteWithChildren
   '/historial': typeof HistorialRoute
+  '/reconocimiento': typeof ReconocimientoRoute
   '/glosas/$glossId': typeof GlosasGlossIdRoute
   '/glosas/': typeof GlosasIndexRoute
 }
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/busqueda-fonologica'
     | '/glosas'
     | '/historial'
+    | '/reconocimiento'
     | '/glosas/$glossId'
     | '/glosas/'
   fileRoutesByTo: FileRoutesByTo
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/buscar'
     | '/busqueda-fonologica'
     | '/historial'
+    | '/reconocimiento'
     | '/glosas/$glossId'
     | '/glosas'
   id:
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/busqueda-fonologica'
     | '/glosas'
     | '/historial'
+    | '/reconocimiento'
     | '/glosas/$glossId'
     | '/glosas/'
   fileRoutesById: FileRoutesById
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   BusquedaFonologicaRoute: typeof BusquedaFonologicaRoute
   GlosasRoute: typeof GlosasRouteWithChildren
   HistorialRoute: typeof HistorialRoute
+  ReconocimientoRoute: typeof ReconocimientoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -194,6 +207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistorialRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reconocimiento': {
+      id: '/reconocimiento'
+      path: '/reconocimiento'
+      fullPath: '/reconocimiento'
+      preLoaderRoute: typeof ReconocimientoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/glosas/': {
       id: '/glosas/'
       path: '/'
@@ -232,6 +252,7 @@ const rootRouteChildren: RootRouteChildren = {
   BusquedaFonologicaRoute: BusquedaFonologicaRoute,
   GlosasRoute: GlosasRouteWithChildren,
   HistorialRoute: HistorialRoute,
+  ReconocimientoRoute: ReconocimientoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

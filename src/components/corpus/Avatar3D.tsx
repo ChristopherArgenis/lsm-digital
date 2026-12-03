@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type * as T from "three";
 
-// Avatar 3D hecho con Three.js a partir de formas modeladas en código (no carga modelos externos).
-// Las zonas del cuerpo de METADATOS no son puntos: al pasar el mouse se ilumina la zona completa
-// sobre la piel o la ropa (un brillo suave con borde), y una tarjeta dice su nombre.
+// Avatar 3D estilo anime, hecho con Three.js en código (no carga modelos externos).
+// Sombreado de caricatura (tonos planos) con contorno negro. Se muestra de la cadera hacia
+// arriba: ninguna zona de METADATOS está debajo de la cadera.
+// Las zonas no son puntos: al pasar el mouse se ilumina la zona completa y una tarjeta dice su nombre.
 
 export type Marca = "dom" | "base" | "ambas";
 
@@ -15,44 +16,119 @@ type Props = {
   /** Zonas que existen en los datos. */
   disponibles?: string[] | undefined;
   onSelect?: ((zona: string) => void) | undefined;
+  /** Configuración manual (B-P, A, 5, L…) que el avatar forma con la mano principal. */
+  forma?: string | null | undefined;
   className?: string;
 };
 
+// ---- Configuraciones manuales: flexión de cada dedo (0 = estirado, 1 = cerrado) ----
+// Un número dobla las 3 falanges por igual; un arreglo da [nudillo, medio, punta].
+type Flexion = number | [number, number, number];
+type FormaMano = {
+  /** índice, medio, anular, meñique */
+  d: [Flexion, Flexion, Flexion, Flexion];
+  /** separación entre dedos */
+  sep?: number;
+  /** pulgar: abierto hacia fuera, cruzado sobre la palma, doblado */
+  p: [number, number, number];
+  /** giro de la muñeca para verla de perfil (C, O) */
+  giro?: number;
+};
+const PUÑO: Flexion = 1;
+const FORMAS: Record<string, FormaMano> = {
+  reposo: { d: [0.18, 0.22, 0.26, 0.3], sep: 0.1, p: [0.35, 0.15, 0.15] },
+  "B-P": { d: [0, 0, 0, 0], sep: 0, p: [0.05, 0.3, 0.05] },
+  "5": { d: [0, 0, 0, 0], sep: 1, p: [1, 0, 0] },
+  A: { d: [PUÑO, PUÑO, PUÑO, PUÑO], p: [0, 0.05, 0] },
+  S: { d: [PUÑO, PUÑO, PUÑO, PUÑO], p: [-0.1, 0.95, 0.45] },
+  E: {
+    d: [
+      [0.35, 1.05, 1],
+      [0.35, 1.05, 1],
+      [0.35, 1.05, 1],
+      [0.35, 1.05, 1],
+    ],
+    p: [-0.2, 0.9, 0.5],
+  },
+  M: { d: [[0.75, 0.9, 0.4], [0.75, 0.9, 0.4], [0.75, 0.9, 0.4], PUÑO], p: [-0.25, 0.85, 0.2] },
+  N: { d: [[0.75, 0.9, 0.4], [0.75, 0.9, 0.4], PUÑO, PUÑO], p: [-0.25, 0.85, 0.2] },
+  L: { d: [0, PUÑO, PUÑO, PUÑO], p: [1.1, 0, 0] },
+  "1": { d: [0, PUÑO, PUÑO, PUÑO], p: [-0.05, 0.85, 0.35] },
+  "1-I": { d: [0, PUÑO, PUÑO, 0], sep: 0.4, p: [-0.05, 0.85, 0.35] },
+  D: { d: [0, 0.62, 0.66, 0.7], p: [0.1, 0.95, 0.35] },
+  P: { d: [0, [0.2, 0, 0], PUÑO, PUÑO], sep: 0.5, p: [0.3, 0.6, 0.1] },
+  Q: { d: [[0.3, 0.5, 0.2], PUÑO, PUÑO, PUÑO], p: [0.45, 0.6, 0.15] },
+  C: {
+    d: [
+      [0.35, 0.45, 0.35],
+      [0.35, 0.45, 0.35],
+      [0.35, 0.45, 0.35],
+      [0.35, 0.45, 0.35],
+    ],
+    p: [0.45, 0.6, 0.25],
+    giro: 1.2,
+  },
+  O: {
+    d: [
+      [0.55, 0.7, 0.5],
+      [0.55, 0.7, 0.5],
+      [0.6, 0.7, 0.5],
+      [0.65, 0.7, 0.5],
+    ],
+    p: [0.15, 1, 0.4],
+    giro: 1.2,
+  },
+  F: { d: [[0.55, 0.7, 0.5], 0, 0, 0], sep: 0.7, p: [0.15, 1, 0.4] },
+  "2": { d: [0, 0, PUÑO, PUÑO], sep: 1, p: [-0.05, 0.85, 0.35] },
+  U: { d: [0, 0, PUÑO, PUÑO], sep: 0, p: [-0.05, 0.85, 0.35] },
+  H: { d: [0, 0, PUÑO, PUÑO], sep: 0, p: [-0.05, 0.85, 0.35] },
+  R: { d: [0, 0, PUÑO, PUÑO], sep: -0.6, p: [-0.05, 0.85, 0.35] },
+  "3": { d: [0, 0, PUÑO, PUÑO], sep: 1, p: [1, 0, 0] },
+  "4": { d: [0, 0, 0, 0], sep: 0.7, p: [-0.1, 1, 0.3] },
+  "8": { d: [0, [0.75, 0.2, 0.1], 0, 0], sep: 0.7, p: [0.2, 0.9, 0.3] },
+  Y: { d: [PUÑO, PUÑO, PUÑO, 0], sep: 0.6, p: [1.1, 0, 0] },
+  I: { d: [PUÑO, PUÑO, PUÑO, 0], sep: 0.4, p: [-0.05, 0.85, 0.35] },
+};
+/** Busca la forma por familia: "B-P.12" → "B-P", "O.5" → "O". */
+const formaDe = (c: string | null | undefined): FormaMano | null => {
+  if (!c) return null;
+  return FORMAS[c] ?? FORMAS[c.replace(/\.\d+$/, "")] ?? null;
+};
+
 type V3 = [number, number, number];
-// Cada zona es un elipsoide [centro, radios] en el espacio del cuerpo (y hacia arriba, z al frente).
-// Las zonas con lado (ojo, mejilla, hombro…) aparecen dos veces con el mismo nombre.
-// La cabeza se modela a escala 1 y luego se reduce (CABEZA_K) para tener proporciones de adulto;
-// sus zonas se escriben en coordenadas de la cabeza y se llevan al cuerpo con enCabeza().
-const CABEZA_Y = 3.97;
-const CABEZA_K = 0.5;
+// La cabeza se modela a escala 1 y se reduce con CABEZA_K; sus zonas se escriben en
+// coordenadas de la cabeza y se llevan al cuerpo con enCabeza().
+const CABEZA_Y = 4.12;
+const CABEZA_K = 0.68;
 const enCabeza = (n: string, c: V3, r: V3): [string, V3, V3] => [
   n,
   [c[0] * CABEZA_K, CABEZA_Y + c[1] * CABEZA_K, c[2] * CABEZA_K],
   [r[0] * CABEZA_K, r[1] * CABEZA_K, r[2] * CABEZA_K],
 ];
+const directo = (n: string, c: V3, r: V3): [string, V3, V3] => [n, c, r];
 const lados = (n: string, c: V3, r: V3, f = enCabeza): [string, V3, V3][] => [
   f(n, c, r),
   f(n, [-c[0], c[1], c[2]], r),
 ];
-const directo = (n: string, c: V3, r: V3): [string, V3, V3] => [n, c, r];
+// Cada zona es un elipsoide [centro, radios] (y hacia arriba, z al frente).
 const ZONAS: [string, V3, V3][] = [
-  enCabeza("Cabeza", [0, 0.44, -0.04], [0.54, 0.26, 0.54]),
-  enCabeza("Frente", [0, 0.25, 0.4], [0.27, 0.09, 0.13]),
-  ...lados("Ceja", [0.15, 0.14, 0.42], [0.095, 0.035, 0.07]),
-  ...lados("Sien", [0.36, 0.11, 0.24], [0.08, 0.09, 0.11]),
-  ...lados("Ojo", [0.15, 0.05, 0.42], [0.08, 0.05, 0.07]),
-  ...lados("Oreja", [0.42, -0.01, -0.01], [0.07, 0.14, 0.11]),
-  enCabeza("Nariz", [0, -0.05, 0.47], [0.06, 0.09, 0.07]),
-  ...lados("Mejilla", [0.25, -0.1, 0.37], [0.1, 0.08, 0.09]),
-  enCabeza("Boca", [0, -0.2, 0.42], [0.1, 0.045, 0.06]),
-  enCabeza("Barbilla", [0, -0.36, 0.33], [0.12, 0.07, 0.09]),
-  enCabeza("Cara", [0, -0.05, 0.36], [0.38, 0.38, 0.16]),
-  directo("Cuello", [0, 3.67, 0.03], [0.09, 0.08, 0.11]),
+  enCabeza("Cabeza", [0, 0.44, -0.06], [0.54, 0.2, 0.54]),
+  enCabeza("Frente", [0, 0.24, 0.42], [0.28, 0.09, 0.14]),
+  ...lados("Ceja", [0.17, 0.15, 0.44], [0.11, 0.04, 0.08]),
+  ...lados("Sien", [0.4, 0.1, 0.22], [0.08, 0.1, 0.12]),
+  ...lados("Ojo", [0.165, -0.02, 0.44], [0.11, 0.075, 0.08]),
+  ...lados("Oreja", [0.455, -0.02, -0.02], [0.07, 0.12, 0.1]),
+  enCabeza("Nariz", [0, -0.15, 0.46], [0.05, 0.06, 0.06]),
+  ...lados("Mejilla", [0.25, -0.17, 0.37], [0.1, 0.08, 0.09]),
+  enCabeza("Boca", [0, -0.29, 0.41], [0.09, 0.045, 0.06]),
+  enCabeza("Barbilla", [0, -0.45, 0.3], [0.13, 0.07, 0.1]),
+  enCabeza("Cara", [0, -0.12, 0.38], [0.42, 0.42, 0.16]),
+  directo("Cuello", [0, 3.66, 0.03], [0.09, 0.09, 0.11]),
   ...lados("Hombro", [0.41, 3.48, 0], [0.12, 0.1, 0.13], directo),
   directo("Pecho", [0, 3.26, 0.17], [0.31, 0.15, 0.11]),
   directo("Plexo", [0, 2.97, 0.17], [0.09, 0.06, 0.07]),
   directo("Abdomen", [0, 2.72, 0.16], [0.19, 0.12, 0.08]),
-  directo("Cintura", [0, 2.49, 0.1], [0.34, 0.045, 0.22]),
+  directo("Cintura", [0, 2.49, 0.1], [0.34, 0.05, 0.22]),
   ...lados("Cadera", [0.24, 2.33, 0.08], [0.12, 0.09, 0.18], directo),
   directo("Espalda", [0, 3.1, -0.17], [0.34, 0.36, 0.09]),
   ...lados("Brazo", [0.5, 2.85, 0], [0.09, 0.6, 0.1], directo),
@@ -62,10 +138,10 @@ const ZONAS: [string, V3, V3][] = [
 export const NOMBRES_ZONAS = [...new Set(ZONAS.map((z) => z[0]))];
 
 const MAX_BRILLOS = 16;
-const PARPADO = 0.08; // apertura del párpado superior (radianes)
-const NARANJA = 0xff7a00;
-const AZUL = 0x3b82f6;
-const HOVER = 0xff9a3c;
+const NARANJA = 0x2f7bff; // zona elegida y mano principal: azul fuerte
+const AZUL = 0xe5e7eb; // mano de apoyo: blanco/gris
+const HOVER = 0xa9c6ff;
+const LINEA = 0x1a1420;
 
 // Brillo de zona: se inyecta en los materiales. Cada brillo es un elipsoide con color e intensidad.
 const VERT_DECL = "varying vec3 vZona;\nuniform mat4 uCuerpoInv;\n";
@@ -77,28 +153,41 @@ uniform vec3 uR[${MAX_BRILLOS}];
 uniform vec3 uCol[${MAX_BRILLOS}];
 uniform float uI[${MAX_BRILLOS}];
 `;
+// Resplandor tenue: casi no tiñe la superficie; la luz sale del centro de la zona y se
+// desvanece suavemente hacia la orilla, con un halo leve en el contorno.
 const FRAG_TINTE = `
 for (int i = 0; i < ${MAX_BRILLOS}; i++) {
   if (i >= uN) break;
   float d = length((vZona - uC[i]) / uR[i]);
-  float relleno = 1.0 - smoothstep(0.55, 1.0, d);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uCol[i], clamp(relleno * 0.75 * uI[i], 0.0, 0.9));
+  float suave = 1.0 - smoothstep(0.0, 1.05, d);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uCol[i], clamp(suave * 0.18 * uI[i], 0.0, 0.3));
 }
+`;
+const FRAG_RIM = `
+float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);
+totalEmissiveRadiance += vec3(0.55, 0.7, 1.0) * rim * 0.32;
 `;
 const FRAG_BODY = `
 for (int i = 0; i < ${MAX_BRILLOS}; i++) {
   if (i >= uN) break;
   float d = length((vZona - uC[i]) / uR[i]);
-  float relleno = 1.0 - smoothstep(0.55, 1.0, d);
-  float borde = smoothstep(0.84, 0.98, d) * (1.0 - smoothstep(0.98, 1.07, d));
-  totalEmissiveRadiance += uCol[i] * (relleno * 0.22 + borde * 1.4) * uI[i];
+  float nucleo = pow(1.0 - smoothstep(0.0, 1.1, d), 2.0);
+  float halo = smoothstep(0.6, 0.95, d) * (1.0 - smoothstep(0.95, 1.2, d));
+  totalEmissiveRadiance += uCol[i] * (nucleo * 0.45 + halo * 0.18) * uI[i];
 }
 `;
 
-export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, className }: Props) {
+export function Avatar3D({
+  seleccion = null,
+  marcas,
+  disponibles,
+  onSelect,
+  forma = null,
+  className,
+}: Props) {
   const caja = useRef<HTMLDivElement>(null);
-  const estado = useRef({ seleccion, marcas, disponibles, onSelect });
-  estado.current = { seleccion, marcas, disponibles, onSelect };
+  const estado = useRef({ seleccion, marcas, disponibles, onSelect, forma });
+  estado.current = { seleccion, marcas, disponibles, onSelect, forma };
   const [hover, setHover] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [cara, setCara] = useState(false);
@@ -114,8 +203,6 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
     (async () => {
       const THREE = await import("three");
       const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
-      const { RoomEnvironment } =
-        await import("three/examples/jsm/environments/RoomEnvironment.js");
       if (!vivo) return;
 
       let renderer: T.WebGLRenderer;
@@ -127,41 +214,34 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
       }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       el.appendChild(renderer.domElement);
       renderer.domElement.style.touchAction = "none";
 
       const escena = new THREE.Scene();
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const entorno = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      escena.environment = entorno;
-      escena.environmentIntensity = 0.45;
-
       const camara = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-      camara.position.set(0, 2.3, 8.9);
+      camara.position.set(0, 3.15, 6);
 
-      // Luz de foco cálida desde arriba (con penumbra suave) + luz difusa de relleno y contraluz.
-      escena.add(new THREE.HemisphereLight(0xf4f1ff, 0x1a2140, 0.55));
-      const foco = new THREE.SpotLight(0xfff0da, 200, 0, 0.3, 0.9, 2);
-      foco.position.set(1.2, 9, 4.5);
-      foco.target.position.set(0, 2, 0);
-      escena.add(foco.target);
-      foco.castShadow = true;
-      foco.shadow.mapSize.set(2048, 2048);
-      foco.shadow.bias = -0.0004;
-      foco.shadow.radius = 5;
-      escena.add(foco);
-      const relleno = new THREE.DirectionalLight(0xcfdcff, 0.45);
-      relleno.position.set(-4, 3, 3);
-      escena.add(relleno);
-      const contra = new THREE.DirectionalLight(0xffe2c0, 1.2);
-      contra.position.set(-1.5, 5, -5);
-      escena.add(contra);
+      // Luz: un foco cálido desde arriba más luz difusa que suaviza las sombras.
+      escena.add(new THREE.AmbientLight(0xe8eeff, 0.6));
+      const foco = new THREE.SpotLight(0xfff6ea, 38, 0, 0.6, 1, 2);
+      foco.position.set(1.2, 8, 5);
+      foco.target.position.set(0, 3, 0);
+      escena.add(foco, foco.target);
+      const clave = new THREE.DirectionalLight(0xffffff, 0.55);
+      clave.position.set(0.6, 1.2, 3);
+      escena.add(clave);
 
-      // ---------- Materiales (todos llevan el brillo de zona) ----------
+      // ---------- Materiales de caricatura (todos llevan el brillo de zona) ----------
+      const tonos = new THREE.DataTexture(
+        new Uint8Array([
+          150, 150, 150, 255, 182, 182, 182, 255, 210, 210, 210, 255, 236, 236, 236, 255, 255, 255,
+          255, 255,
+        ]),
+        5,
+        1,
+      );
+      tonos.minFilter = tonos.magFilter = THREE.NearestFilter;
+      tonos.needsUpdate = true;
       const cuerpoInv = new THREE.Matrix4();
       const U = {
         uCuerpoInv: { value: cuerpoInv },
@@ -172,8 +252,8 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         uI: { value: new Array<number>(MAX_BRILLOS).fill(0) },
       };
       const materiales: T.Material[] = [];
-      const mat = (p: T.MeshPhysicalMaterialParameters) => {
-        const m = new THREE.MeshPhysicalMaterial(p);
+      const toon = (color: number) => {
+        const m = new THREE.MeshToonMaterial({ color, gradientMap: tonos });
         m.onBeforeCompile = (sh) => {
           Object.assign(sh.uniforms, U);
           sh.vertexShader =
@@ -188,90 +268,24 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
               .replace("#include <color_fragment>", "#include <color_fragment>\n" + FRAG_TINTE)
               .replace(
                 "#include <emissivemap_fragment>",
-                "#include <emissivemap_fragment>\n" + FRAG_BODY,
+                "#include <emissivemap_fragment>\n" + FRAG_BODY + FRAG_RIM,
               );
         };
         materiales.push(m);
         return m;
       };
-      const piel = mat({
-        color: 0xe6b394,
-        roughness: 0.52,
-        sheen: 0.5,
-        sheenColor: new THREE.Color(0xffcdb2),
-        sheenRoughness: 0.5,
-        clearcoat: 0.06,
-        clearcoatRoughness: 0.6,
-      });
-      // La cara lleva colores por vértice (labios, fosas nasales, un poco de rubor)
-      const pielCara = mat({
-        color: 0xffffff,
-        vertexColors: true,
-        roughness: 0.5,
-        sheen: 0.5,
-        sheenColor: new THREE.Color(0xffcdb2),
-        sheenRoughness: 0.5,
-        clearcoat: 0.06,
-        clearcoatRoughness: 0.6,
-      });
-      const pelo = mat({
-        color: 0x15110f,
-        roughness: 0.6,
-        sheen: 0.8,
-        sheenColor: new THREE.Color(0x4a4038),
-        sheenRoughness: 0.35,
-      });
-      const ceja = mat({ color: 0x141110, roughness: 0.85 });
-      const playera = mat({
-        color: 0x2f4b63,
-        roughness: 0.9,
-        sheen: 0.5,
-        sheenColor: new THREE.Color(0x7c9bb8),
-        sheenRoughness: 0.8,
-      });
-      const resorteMat = mat({ color: 0x263d52, roughness: 0.9 });
-      // Mezclilla: líneas diagonales finas dibujadas en un canvas
-      const lienzo = document.createElement("canvas");
-      lienzo.width = lienzo.height = 64;
-      const g2 = lienzo.getContext("2d")!;
-      g2.fillStyle = "#4d6688";
-      g2.fillRect(0, 0, 64, 64);
-      for (let k = -64; k < 64; k += 3) {
-        g2.strokeStyle = k % 2 ? "#5a7498" : "#3f5677";
-        g2.lineWidth = 1;
-        g2.beginPath();
-        g2.moveTo(k, 64);
-        g2.lineTo(k + 64, 0);
-        g2.stroke();
-      }
-      const denim = new THREE.CanvasTexture(lienzo);
-      denim.colorSpace = THREE.SRGBColorSpace;
-      denim.wrapS = denim.wrapT = THREE.RepeatWrapping;
-      denim.repeat.set(6, 12);
-      const pantalon = mat({
-        map: denim,
-        roughness: 0.9,
-        sheen: 0.3,
-        sheenColor: new THREE.Color(0x9fb3d1),
-      });
-      const zapato = mat({ color: 0xf0eee8, roughness: 0.45, clearcoat: 0.4 });
-      const suela = mat({ color: 0x8b8479, roughness: 0.9 });
-      const esclera = new THREE.MeshPhysicalMaterial({
-        color: 0xf8f4ef,
-        roughness: 0.15,
-        clearcoat: 1,
-      });
-      const iris = new THREE.MeshPhysicalMaterial({
-        color: 0x5a3820,
-        roughness: 0.3,
-        clearcoat: 1,
-      });
-      const pupila = new THREE.MeshBasicMaterial({ color: 0x0b0806 });
-      const brilloOjo = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const piel = toon(0xf6d3bd);
+      const pielSombra = toon(0xedc2a8);
+      const pelo = toon(0x17171c);
+      const playera = toon(0x1552c4);
+      const resorte = toon(0x0e3a8c);
+      const mezclilla = toon(0x70757e);
+      const linea = new THREE.MeshBasicMaterial({ color: LINEA, side: THREE.BackSide });
 
       const cuerpo = new THREE.Group();
       escena.add(cuerpo);
       const tocables: T.Mesh[] = [];
+      // Agrega una pieza con su contorno negro (una copia un poco más grande vista por dentro).
       const pon = (
         g: T.BufferGeometry,
         m: T.Material,
@@ -279,25 +293,35 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         y = 0,
         z = 0,
         padre: T.Object3D = cuerpo,
+        contorno = 0.02,
       ) => {
         const mesh = new THREE.Mesh(g, m);
         mesh.position.set(x, y, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
         padre.add(mesh);
+        if (contorno > 0) {
+          const borde = new THREE.Mesh(g, linea);
+          borde.scale.setScalar(1 + contorno);
+          mesh.add(borde);
+        }
         if (materiales.includes(m)) tocables.push(mesh);
         return mesh;
       };
       const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-      // Cilindro con radios distintos entre dos puntos (extremidades), con juntas redondas.
       const tramo = (a: T.Vector3, b: T.Vector3, ra: number, rb: number, m: T.Material) => {
         const largo = a.distanceTo(b);
-        const g = new THREE.CylinderGeometry(rb, ra, largo, 32, 1, true);
-        const t = pon(g, m);
+        const t = pon(
+          new THREE.CylinderGeometry(rb, ra, largo, 32, 1, true),
+          m,
+          0,
+          0,
+          0,
+          cuerpo,
+          0.06,
+        );
         t.position.copy(a).add(b).multiplyScalar(0.5);
         t.quaternion.setFromUnitVectors(v(0, 1, 0), b.clone().sub(a).normalize());
-        pon(new THREE.SphereGeometry(ra, 32, 16), m, a.x, a.y, a.z);
-        pon(new THREE.SphereGeometry(rb, 32, 16), m, b.x, b.y, b.z);
+        pon(new THREE.SphereGeometry(ra, 32, 16), m, a.x, a.y, a.z, cuerpo, 0.035);
+        pon(new THREE.SphereGeometry(rb, 32, 16), m, b.x, b.y, b.z, cuerpo, 0.035);
         return t;
       };
       const torno = (perfil: [number, number][], m: T.Material, sx: number, sz: number) => {
@@ -305,187 +329,243 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           perfil.map(([r, y]) => new THREE.Vector2(r, y)),
           64,
         );
-        const t = pon(g, m);
+        // centrar la pieza para que su contorno crezca alrededor de ella y no hacia arriba
+        const ys = perfil.map(([, y]) => y);
+        const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        g.translate(0, -cy, 0);
+        const t = pon(g, m, 0, cy, 0, cuerpo, 0);
         t.scale.set(sx, 1, sz);
         return t;
       };
+      // Calcomanía dibujada en un canvas (ojos, cejas, nariz y boca)
+      const lienzo = (w: number, h: number, dibujar: (c: CanvasRenderingContext2D) => void) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        dibujar(c.getContext("2d")!);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      };
+      const calco = (
+        tex: T.Texture,
+        w: number,
+        h: number,
+        x: number,
+        y: number,
+        z: number,
+        padre: T.Object3D,
+        ry = 0,
+        rz = 0,
+      ) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+        );
+        m.position.set(x, y, z);
+        m.rotation.set(0, ry, rz);
+        m.renderOrder = 2;
+        padre.add(m);
+        return m;
+      };
 
-      // ---------- Cabeza: rasgos esculpidos en la propia malla ----------
-      // (cuencas de los ojos, arco de las cejas, nariz, labios, barbilla y pómulos)
-      const gauss = (dx: number, dy: number, sx: number, sy: number) =>
-        Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
-      const gCabeza = new THREE.SphereGeometry(0.44, 180, 140);
+      // ---------- Cabeza anime (varón): frente amplia, mandíbula marcada ----------
+      const gCabeza = new THREE.SphereGeometry(0.5, 96, 72);
       const pos = gCabeza.attributes["position"] as T.BufferAttribute;
-      const colores = new Float32Array(pos.count * 3);
-      const cPiel = new THREE.Color(0xe2ae8e);
-      const cLabio = new THREE.Color(0xb26a5e);
-      const cFosa = new THREE.Color(0x5e3326);
-      const cRubor = new THREE.Color(0xdc8f7b);
-      const c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
-        const Y = pos.getY(i);
-        let X = pos.getX(i),
-          Z = pos.getZ(i);
-        if (Y < 0) {
-          const t = -Y / 0.44;
-          X *= 1 - 0.2 * t * t; // mandíbula
-          Z *= 1 - 0.08 * t;
+        let x = pos.getX(i),
+          y = pos.getY(i),
+          z = pos.getZ(i);
+        if (y < 0) {
+          const t = -y / 0.5;
+          x *= 1 - 0.27 * t ** 1.4;
+          z *= 1 - 0.15 * t;
+          y *= 1.12;
         }
-        if (Z < 0) Z *= 0.94;
-        X *= 0.87;
-        const fr = Math.max(0, Z / 0.44) ** 2; // solo la cara (frente)
-        const ax = Math.abs(X);
-        let dz = 0;
-        dz -= 0.05 * gauss(ax - 0.128, Y - 0.045, 0.07, 0.048); // cuencas
-        dz += 0.018 * gauss(ax - 0.125, Y - 0.115, 0.095, 0.03); // arco de las cejas
-        dz += 0.045 * gauss(X, Y + 0.01, 0.017, 0.08) * (Y < 0.05 ? 1 : 0.35); // dorso de la nariz
-        dz += 0.065 * gauss(X, Y + 0.07, 0.03, 0.028); // punta
-        dz += 0.026 * gauss(ax - 0.04, Y + 0.085, 0.022, 0.02); // aletas
-        dz -= 0.012 * gauss(ax - 0.02, Y + 0.1, 0.012, 0.008); // fosas
-        dz += 0.02 * gauss(X, Y + 0.15, 0.058, 0.017); // labio superior
-        dz += 0.022 * gauss(X, Y + 0.193, 0.052, 0.018); // labio inferior
-        dz -= 0.008 * gauss(X, Y + 0.173, 0.055, 0.006); // línea de la boca
-        dz -= 0.01 * gauss(X, Y + 0.25, 0.05, 0.025); // hueco bajo el labio
-        dz += 0.03 * gauss(X, Y + 0.33, 0.075, 0.05); // barbilla
-        dz += 0.02 * gauss(ax - 0.21, Y + 0.02, 0.055, 0.05); // pómulos
-        Z += dz * fr;
-        pos.setXYZ(i, X, Y * (Y < 0 ? 1.08 : 1.2), Z);
-        c.copy(cPiel);
-        const wl =
-          Math.max(gauss(X, Y + 0.152, 0.05, 0.011), gauss(X, Y + 0.193, 0.046, 0.013)) * fr;
-        c.lerp(cLabio, Math.min(1, wl * 2.4));
-        c.lerp(cRubor, gauss(ax - 0.2, Y + 0.07, 0.065, 0.05) * fr * 0.2);
-        c.lerp(cFosa, gauss(ax - 0.02, Y + 0.1, 0.01, 0.007) * fr * 0.85);
-        colores.set([c.r, c.g, c.b], i * 3);
+        if (z > 0) z *= 0.92;
+        pos.setXYZ(i, x * 0.93, y, z);
       }
-      gCabeza.setAttribute("color", new THREE.BufferAttribute(colores, 3));
       gCabeza.computeVertexNormals();
       const cabeza = new THREE.Group();
       cabeza.position.set(0, CABEZA_Y, 0);
       cabeza.scale.setScalar(CABEZA_K);
       cuerpo.add(cabeza);
-      pon(gCabeza, pielCara, 0, 0, 0, cabeza);
-
-      // Ojos dentro de las cuencas, con párpado superior (parpadea) e inferior
-      const ojos: T.Group[] = [];
-      for (const s of [-1, 1]) {
-        const ojo = new THREE.Group();
-        ojo.position.set(0.128 * s, 0.054, 0.346);
-        cabeza.add(ojo);
-        pon(new THREE.SphereGeometry(0.046, 40, 32), esclera, 0, 0, 0, ojo).castShadow = false;
-        pon(new THREE.CircleGeometry(0.0225, 40), iris, 0, 0, 0.0462, ojo).castShadow = false;
-        pon(new THREE.CircleGeometry(0.0098, 32), pupila, 0, 0, 0.0466, ojo).castShadow = false;
-        pon(new THREE.CircleGeometry(0.0042, 16), brilloOjo, 0.006, 0.007, 0.0469, ojo).castShadow =
-          false;
-        const parpado = pon(
-          new THREE.SphereGeometry(0.0485, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.35),
-          piel,
-          0,
-          0,
-          0,
-          ojo,
-        );
-        parpado.rotation.x = PARPADO;
-        parpado.userData["parpado"] = true;
-        const inferior = pon(
-          new THREE.SphereGeometry(0.048, 40, 12, 0, Math.PI * 2, Math.PI * 0.66, Math.PI * 0.34),
-          piel,
-          0,
-          0,
-          0,
-          ojo,
-        );
-        inferior.rotation.x = -0.05;
-        // línea de pestañas: sigue la orilla del párpado (y parpadea con él)
-        const pest = pon(
-          new THREE.TorusGeometry(0.0435, 0.0026, 6, 40, Math.PI),
-          ceja,
-          0,
-          0.022,
-          0,
-          parpado,
-        );
-        pest.rotation.x = Math.PI / 2;
-        ojos.push(ojo);
-        // ceja negra, más gruesa por dentro
-        for (const [r, dy] of [
-          [0.0095, 0],
-          [0.007, 0.006],
-        ] as const) {
-          const curva = new THREE.CatmullRomCurve3([
-            v(0.055 * s, 0.138 + dy, 0.412),
-            v(0.13 * s, 0.158 + dy, 0.412),
-            v(0.2 * s, 0.138, 0.37),
-          ]);
-          pon(new THREE.TubeGeometry(curva, 32, r, 10, false), ceja, 0, 0, 0, cabeza);
-        }
-      }
-
-      // Orejas
+      pon(gCabeza, piel, 0, 0, 0, cabeza, 0.025);
       for (const s of [-1, 1]) {
         const oreja = pon(
-          new THREE.TorusGeometry(0.06, 0.026, 16, 32),
+          new THREE.SphereGeometry(0.075, 24, 16),
           piel,
-          0.375 * s,
-          -0.01,
-          -0.01,
+          0.455 * s,
+          -0.02,
+          -0.02,
           cabeza,
         );
-        oreja.scale.set(0.55, 1.35, 1);
-        oreja.rotation.y = s * 1.25;
-        const lobulo = pon(
-          new THREE.SphereGeometry(0.045, 24, 16),
-          piel,
-          0.375 * s,
-          -0.01,
-          -0.01,
-          cabeza,
-        );
-        lobulo.scale.set(0.4, 1.4, 0.9);
+        oreja.scale.set(0.45, 1.2, 0.8);
       }
 
-      // Cabello negro, corto, plano y uniforme (pegado a la forma de la cabeza)
-      const cap = pon(
-        new THREE.SphereGeometry(0.455, 96, 48, 0, Math.PI * 2, 0, Math.PI * 0.36),
-        pelo,
-        0,
-        0.025,
-        -0.005,
-        cabeza,
-      );
-      cap.scale.set(0.905, 1.2, 1.02);
-      const nuca = pon(
-        new THREE.SphereGeometry(0.455, 96, 48, Math.PI, Math.PI, 0, Math.PI * 0.6),
-        pelo,
-        0,
-        0.01,
-        -0.012,
-        cabeza,
-      );
-      nuca.scale.set(0.905, 1.19, 1.02);
+      // Ojos de varón: más rectos, delineado superior firme sin pestaña levantada, un brillo
+      const ojoTex = (lado: number) =>
+        lienzo(256, 256, (c) => {
+          c.save();
+          if (lado < 0) {
+            c.translate(256, 0);
+            c.scale(-1, 1);
+          }
+          const borde = () => {
+            c.beginPath();
+            c.moveTo(34, 138);
+            c.quadraticCurveTo(110, 82, 222, 112);
+            c.quadraticCurveTo(200, 186, 128, 190);
+            c.quadraticCurveTo(64, 188, 34, 138);
+          };
+          borde();
+          c.fillStyle = "#fffdfa";
+          c.fill();
+          c.save();
+          borde();
+          c.clip();
+          const gr = c.createLinearGradient(0, 86, 0, 200);
+          gr.addColorStop(0, "#24130a");
+          gr.addColorStop(0.55, "#5e341a");
+          gr.addColorStop(1, "#a86c38");
+          c.beginPath();
+          c.ellipse(132, 146, 46, 56, 0, 0, Math.PI * 2);
+          c.fillStyle = gr;
+          c.fill();
+          c.beginPath();
+          c.ellipse(132, 150, 20, 26, 0, 0, Math.PI * 2);
+          c.fillStyle = "#140a04";
+          c.fill();
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.ellipse(116, 126, 11, 13, -0.3, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+          c.lineCap = "round";
+          c.lineJoin = "round";
+          c.strokeStyle = "#1a1420";
+          c.lineWidth = 11;
+          c.beginPath();
+          c.moveTo(34, 138);
+          c.quadraticCurveTo(110, 82, 224, 112);
+          c.stroke();
+          c.lineWidth = 3.5;
+          c.beginPath();
+          c.moveTo(96, 189);
+          c.quadraticCurveTo(160, 190, 198, 168);
+          c.stroke();
+          c.restore();
+        });
+      const ojos: T.Mesh[] = [];
+      for (const s of [-1, 1])
+        ojos.push(calco(ojoTex(s), 0.25, 0.25, 0.165 * s, -0.02, 0.432, cabeza, 0.32 * s));
+      // Cejas gruesas y rectas
+      const cejaTex = lienzo(256, 64, (c) => {
+        c.strokeStyle = "#1a1420";
+        c.lineWidth = 18;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(26, 42);
+        c.quadraticCurveTo(120, 20, 230, 30);
+        c.stroke();
+      });
       for (const s of [-1, 1]) {
-        const lado = pon(
-          new THREE.SphereGeometry(0.16, 40, 24),
-          pelo,
-          0.36 * s,
-          0.17,
-          -0.03,
-          cabeza,
-        );
-        lado.scale.set(0.2, 0.75, 1.15);
-        const patilla = pon(
-          new THREE.SphereGeometry(0.05, 24, 16),
-          pelo,
-          0.372 * s,
-          0.03,
-          0.06,
-          cabeza,
-        );
-        patilla.scale.set(0.25, 1, 0.55);
+        const ce = calco(cejaTex, 0.23, 0.058, 0.17 * s, 0.155, 0.437, cabeza, 0.3 * s, -0.06 * s);
+        if (s < 0) ce.scale.x = -1;
+      }
+      // Nariz: un trazo; boca: línea casi recta
+      calco(
+        lienzo(64, 64, (c) => {
+          c.strokeStyle = "rgba(160,96,78,.95)";
+          c.lineWidth = 6;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(30, 16);
+          c.lineTo(37, 44);
+          c.lineTo(28, 46);
+          c.stroke();
+        }),
+        0.05,
+        0.05,
+        0.005,
+        -0.15,
+        0.462,
+        cabeza,
+      );
+      calco(
+        lienzo(128, 64, (c) => {
+          c.strokeStyle = "#7a3b34";
+          c.lineWidth = 7;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(26, 30);
+          c.quadraticCurveTo(64, 40, 102, 30);
+          c.stroke();
+        }),
+        0.12,
+        0.06,
+        0,
+        -0.29,
+        0.41,
+        cabeza,
+      );
+
+      // Cabello negro corto en mechones de punta
+      const cap = pon(
+        new THREE.SphereGeometry(0.535, 64, 40, 0, Math.PI * 2, 0, Math.PI * 0.4),
+        pelo,
+        0,
+        0.07,
+        -0.02,
+        cabeza,
+        0.025,
+      );
+      cap.scale.set(0.97, 1.02, 1);
+      pon(
+        new THREE.SphereGeometry(0.535, 64, 40, Math.PI, Math.PI, 0, Math.PI * 0.56),
+        pelo,
+        0,
+        0.04,
+        -0.03,
+        cabeza,
+        0.025,
+      );
+      const mechon = (
+        x: number,
+        y: number,
+        z: number,
+        largo: number,
+        ancho: number,
+        rz: number,
+        rx = 0.35,
+      ) => {
+        const m = pon(new THREE.ConeGeometry(ancho, largo, 4, 1), pelo, x, y, z, cabeza, 0.04);
+        m.rotation.set(Math.PI + rx, 0, rz);
+        m.scale.z = 0.45;
+        return m;
+      };
+      mechon(-0.25, 0.32, 0.42, 0.26, 0.1, -0.35);
+      mechon(-0.1, 0.33, 0.48, 0.28, 0.11, -0.15);
+      mechon(0.05, 0.33, 0.49, 0.27, 0.11, 0.05);
+      mechon(0.19, 0.32, 0.45, 0.25, 0.1, 0.3);
+      mechon(0.32, 0.28, 0.36, 0.22, 0.09, 0.45);
+      mechon(-0.44, 0.12, 0.12, 0.3, 0.09, -0.1, 0.05);
+      mechon(0.44, 0.12, 0.12, 0.3, 0.09, 0.1, 0.05);
+      // volumen arriba y atrás
+      for (const [x, y, z, rz, rx] of [
+        [-0.2, 0.52, -0.05, 0.6, -0.4],
+        [0.05, 0.58, -0.1, 0.1, -0.6],
+        [0.25, 0.5, -0.08, -0.5, -0.4],
+        [0, 0.42, -0.38, 0, -1.4],
+      ] as const) {
+        const m = pon(new THREE.ConeGeometry(0.1, 0.26, 4), pelo, x, y, z, cabeza, 0.04);
+        m.rotation.set(rx, 0, rz);
+        m.scale.z = 0.5;
       }
 
-      // ---------- Cuerpo (proporciones de adulto: ~7.5 cabezas de alto) ----------
-      tramo(v(0, 3.55, 0), v(0, 3.8, 0.005), 0.08, 0.072, piel); // cuello
+      // ---------- Cuerpo de la cadera hacia arriba ----------
+      tramo(v(0, 3.55, 0), v(0, 3.86, 0.005), 0.072, 0.066, pielSombra); // cuello
       const torso = torno(
         [
           [0, 2.4],
@@ -505,131 +585,201 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         1.22,
         0.62,
       );
-      // cuello redondo y dobladillo de la playera
       const cuelloPlayera = pon(
-        new THREE.TorusGeometry(0.085, 0.014, 12, 48),
-        resorteMat,
+        new THREE.TorusGeometry(0.085, 0.016, 12, 48),
+        resorte,
         0,
         3.625,
         0.012,
       );
       cuelloPlayera.rotation.x = Math.PI / 2 - 0.25;
       cuelloPlayera.scale.set(1.12, 1, 1);
-      const dobladillo = pon(new THREE.TorusGeometry(0.272, 0.008, 8, 64), playera, 0, 2.41, 0);
+      const dobladillo = pon(
+        new THREE.TorusGeometry(0.272, 0.01, 8, 64),
+        resorte,
+        0,
+        2.41,
+        0,
+        cuerpo,
+        0,
+      );
       dobladillo.rotation.x = Math.PI / 2;
       dobladillo.scale.set(1.22, 0.62, 1);
-      // Pantalón de mezclilla
-      const cadera = torno(
+      // Mezclilla: cadera y el inicio de las piernas (la vista termina antes)
+      torno(
         [
-          [0, 2.1],
-          [0.22, 2.12],
+          [0, 1.9],
+          [0.25, 1.9],
           [0.3, 2.28],
-          [0.265, 2.47],
+          [0.27, 2.47],
           [0, 2.49],
         ],
-        pantalon,
+        mezclilla,
         1.1,
         0.66,
       );
-
+      type Brazo = {
+        s: number;
+        hombro: T.Group;
+        codo: T.Group;
+        muneca: T.Group;
+        dedos: T.Group[][];
+        pulgar: T.Group[];
+      };
+      const brazos: Brazo[] = [];
       for (const s of [-1, 1]) {
-        // Manga corta de la playera y brazo descubierto
-        const hombro = v(0.4 * s, 3.45, 0);
-        const finManga = v(0.455 * s, 3.1, 0.0);
-        const codo = v(0.5 * s, 2.82, 0.0);
-        const muneca = v(0.55 * s, 2.25, 0.03);
-        tramo(hombro, finManga, 0.098, 0.086, playera);
-        const bastilla = pon(
-          new THREE.TorusGeometry(0.084, 0.007, 8, 32),
-          playera,
-          finManga.x,
-          finManga.y,
-          0,
-        );
-        bastilla.rotation.set(Math.PI / 2, 0, s * 0.16);
-        tramo(v(0.45 * s, 3.15, 0), codo, 0.064, 0.054, piel);
-        tramo(codo, muneca, 0.054, 0.04, piel);
-        // Mano con dedos (a escala de adulto)
-        const mano = new THREE.Group();
-        mano.position.set(0.56 * s, 2.11, 0.035);
-        mano.rotation.set(0.05, s * 0.35, s * 0.06);
-        mano.scale.setScalar(0.7);
-        cuerpo.add(mano);
-        const palma = pon(new THREE.SphereGeometry(0.07, 32, 24), piel, 0, 0, 0, mano);
-        palma.scale.set(0.95, 1.25, 0.48);
-        for (let f = 0; f < 4; f++) {
-          const largo = [0.07, 0.085, 0.08, 0.062][f]!;
-          const dedo = pon(
-            new THREE.CapsuleGeometry(0.0155, largo, 6, 16),
-            piel,
-            (-0.039 + f * 0.026) * s,
-            -0.105 - largo / 2,
-            0.006,
-            mano,
+        tramo(v(0.15 * s, 2.24, 0), v(0.14 * s, 1.3, 0.01), 0.15, 0.11, mezclilla);
+        // ---- Brazo articulado: hombro → codo → muñeca → mano con dedos de 3 falanges ----
+        const hueso = (
+          padre: T.Object3D,
+          y0: number,
+          largo: number,
+          ra: number,
+          rb: number,
+          m: T.Material,
+        ) => {
+          pon(
+            new THREE.CylinderGeometry(ra, rb, largo, 24, 1, true),
+            m,
+            0,
+            y0 - largo / 2,
+            0,
+            padre,
+            0.035,
           );
-          dedo.rotation.x = 0.22 + f * 0.04;
-        }
-        const pulgar = pon(
-          new THREE.CapsuleGeometry(0.018, 0.06, 6, 16),
-          piel,
-          -0.06 * s,
-          -0.04,
-          0.035,
-          mano,
+          pon(new THREE.SphereGeometry(ra, 24, 16), m, 0, y0, 0, padre, 0.035);
+          pon(new THREE.SphereGeometry(rb, 24, 16), m, 0, y0 - largo, 0, padre, 0.035);
+        };
+        const L1 = 0.64;
+        const L2 = 0.57;
+        const hombro = new THREE.Group();
+        hombro.position.set(0.4 * s, 3.45, 0);
+        cuerpo.add(hombro);
+        hueso(hombro, 0, 0.36, 0.1, 0.088, playera); // manga corta
+        hueso(hombro, -0.3, L1 - 0.3, 0.062, 0.054, piel);
+        const codo = new THREE.Group();
+        codo.position.y = -L1;
+        hombro.add(codo);
+        hueso(codo, 0, L2, 0.054, 0.042, piel);
+        const muneca = new THREE.Group();
+        muneca.position.y = -L2;
+        codo.add(muneca);
+        // Mano: palma (frente = +z) y dedos que nacen de ella, unidos por articulaciones
+        const mano = new THREE.Group();
+        mano.scale.setScalar(1.2);
+        muneca.add(mano);
+        const palma = pon(new THREE.SphereGeometry(0.07, 32, 24), piel, 0, -0.085, 0, mano, 0.04);
+        palma.scale.set(0.98, 1.08, 0.42);
+        const falanges = (
+          padre: T.Object3D,
+          x: number,
+          y: number,
+          z: number,
+          largos: number[],
+          r: number,
+        ) => {
+          const juntas: T.Group[] = [];
+          let actual: T.Object3D = padre;
+          largos.forEach((l, n) => {
+            const g = new THREE.Group();
+            if (n === 0) g.position.set(x, y, z);
+            else g.position.y = -largos[n - 1]!;
+            actual.add(g);
+            pon(new THREE.CapsuleGeometry(r * (1 - n * 0.07), l, 6, 14), piel, 0, -l / 2, 0, g, 0);
+            juntas.push(g);
+            actual = g;
+          });
+          return juntas;
+        };
+        const dedos = [
+          [0.039, -0.145, [0.052, 0.034, 0.027]],
+          [0.013, -0.15, [0.058, 0.037, 0.028]],
+          [-0.013, -0.148, [0.053, 0.035, 0.027]],
+          [-0.037, -0.14, [0.041, 0.027, 0.023]],
+        ].map(([x, y, l]) =>
+          falanges(mano, (x as number) * s, y as number, 0, l as number[], 0.0148),
         );
-        pulgar.rotation.set(0.6, 0, s * 0.55);
-        // Piernas: pantalón recto
-        tramo(v(0.14 * s, 2.24, 0), v(0.13 * s, 1.18, 0.01), 0.145, 0.102, pantalon);
-        tramo(v(0.13 * s, 1.18, 0.01), v(0.128 * s, 0.16, 0), 0.102, 0.09, pantalon);
-        // Zapatos blancos
-        const z1 = pon(new THREE.SphereGeometry(0.095, 40, 24), zapato, 0.128 * s, 0.075, 0.07);
-        z1.scale.set(0.85, 0.62, 1.9);
-        const planta = pon(
-          new THREE.CylinderGeometry(0.085, 0.085, 0.025, 32),
-          suela,
-          0.12 * s,
-          0.013,
-          0.07,
-        );
-        planta.scale.set(0.88, 1, 1.95);
+        const pulgar = falanges(mano, 0.05 * s, -0.04, 0.01, [0.045, 0.036, 0.029], 0.0175);
+        brazos.push({ s, hombro, codo, muneca, dedos, pulgar });
       }
-
-      // Piso: el círculo de luz del foco se desvanece hacia la orilla
-      const lienzoPiso = document.createElement("canvas");
-      lienzoPiso.width = lienzoPiso.height = 256;
-      const gp = lienzoPiso.getContext("2d")!;
-      const grad = gp.createRadialGradient(128, 128, 20, 128, 128, 128);
-      grad.addColorStop(0, "#fff");
-      grad.addColorStop(0.55, "#888");
-      grad.addColorStop(1, "#000");
-      gp.fillStyle = grad;
-      gp.fillRect(0, 0, 256, 256);
-      const piso = new THREE.Mesh(
-        new THREE.CircleGeometry(2.6, 96),
-        new THREE.MeshStandardMaterial({
-          color: 0x1f2747,
-          roughness: 0.95,
-          transparent: true,
-          alphaMap: new THREE.CanvasTexture(lienzoPiso),
-        }),
-      );
-      piso.rotation.x = -Math.PI / 2;
-      piso.receiveShadow = true;
-      escena.add(piso);
+      // Poses del brazo como cuaterniones (en el espacio del cuerpo): reposo y "seña".
+      const Q = (x: number, y: number, z: number) =>
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+      const abajo = v(0, -1, 0);
+      const reposo = (s: number) => ({
+        hombro: Q(0, 0, s * 0.16),
+        codo: Q(-0.12, 0, 0),
+        muneca: Q(0, -s * Math.PI * 0.5, 0),
+      });
+      // Seña: la mano principal sube frente al pecho con la palma hacia quien mira.
+      const deSena = (s: number) => {
+        const S = v(0.4 * s, 3.45, 0);
+        const W = v(0.14 * s, 3.04, 0.5);
+        const L1 = 0.64;
+        const L2 = 0.57;
+        const eje = W.clone().sub(S);
+        const d = Math.min(eje.length(), L1 + L2 - 0.01);
+        eje.normalize();
+        const x = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(L1 * L1 - x * x, 0));
+        const polo = v(0.12 * s, -1, 0.15);
+        polo.addScaledVector(eje, -polo.dot(eje)).normalize();
+        const E = S.clone().addScaledVector(eje, x).addScaledVector(polo, h);
+        const qH = new THREE.Quaternion().setFromUnitVectors(abajo, E.clone().sub(S).normalize());
+        const dirAnte = W.clone().sub(E).normalize().applyQuaternion(qH.clone().invert());
+        const qC = new THREE.Quaternion().setFromUnitVectors(abajo, dirAnte);
+        // Mano: dedos hacia arriba, palma al frente, un poco girada hacia el centro.
+        const padreInv = qH.clone().multiply(qC).invert();
+        const muneca = (giro = 0) =>
+          padreInv.clone().multiply(Q(-0.12, s * (0.28 + giro), Math.PI));
+        return { hombro: qH, codo: qC, muneca: muneca(), munecaCon: muneca };
+      };
+      const poses = brazos.map((b) => ({ reposo: reposo(b.s), sena: deSena(b.s) }));
+      brazos.forEach((b, i) => {
+        b.hombro.quaternion.copy(poses[i]!.reposo.hombro);
+        b.codo.quaternion.copy(poses[i]!.reposo.codo);
+        b.muneca.quaternion.copy(poses[i]!.reposo.muneca);
+      });
+      const flex = (f: Flexion): [number, number, number] =>
+        typeof f === "number" ? [f, f, f] : f;
+      const ESPARCE = [0.16, 0.05, -0.06, -0.17];
+      const ponForma = (b: Brazo, f: FormaMano, k: number) => {
+        b.dedos.forEach((cadena, n) => {
+          const c = flex(f.d[n]!);
+          const giros = [-1.5 * c[0], -1.6 * c[1], -1.1 * c[2]];
+          cadena.forEach((g, j) => {
+            g.rotation.x += (giros[j]! - g.rotation.x) * k;
+            if (j === 0) g.rotation.z += (ESPARCE[n]! * (f.sep ?? 0.2) * b.s - g.rotation.z) * k;
+          });
+        });
+        const [abre, cruza, dobla] = f.p;
+        const [p0, p1, p2] = b.pulgar as [T.Group, T.Group, T.Group];
+        const meta0: V3 = [
+          -0.25 - cruza * 0.75,
+          -b.s * cruza * 0.35,
+          b.s * (0.18 + abre * 0.55 - cruza * 0.55),
+        ];
+        p0.rotation.x += (meta0[0] - p0.rotation.x) * k;
+        p0.rotation.y += (meta0[1] - p0.rotation.y) * k;
+        p0.rotation.z += (meta0[2] - p0.rotation.z) * k;
+        p1.rotation.x += (-dobla * 0.9 - p1.rotation.x) * k;
+        p2.rotation.x += (-dobla * 1.1 - p2.rotation.x) * k;
+      };
+      for (const b of brazos) ponForma(b, FORMAS["reposo"]!, 1);
 
       // ---------- Controles y selección ----------
       const controles = new OrbitControls(camara, renderer.domElement);
-      controles.target.set(0, 2.15, 0);
+      controles.target.set(0, 3.05, 0);
       controles.enablePan = false;
       controles.enableDamping = true;
-      controles.minDistance = 1.1;
-      controles.maxDistance = 11;
-      controles.minPolarAngle = Math.PI * 0.25;
-      controles.maxPolarAngle = Math.PI * 0.6;
+      controles.minDistance = 1.6;
+      controles.maxDistance = 6.6;
+      controles.minPolarAngle = Math.PI * 0.36;
+      controles.maxPolarAngle = Math.PI * 0.56;
       controles.update();
 
-      const CUERPO = { target: v(0, 2.12, 0), dist: 8.9 };
-      const CARA = { target: v(0, 3.98, 0), dist: 1.35 };
+      const CUERPO = { target: v(0, 3.05, 0), dist: 6 };
+      const CARA = { target: v(0, 4.12, 0), dist: 2.1 };
       let metaPrevia = CUERPO;
       let animando = false;
 
@@ -720,7 +870,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
         const t = reloj.elapsedTime;
         const k = 1 - Math.exp(-dt * 7);
         const { seleccion: sel, marcas: mk } = estado.current;
-        const pulso = quieto ? 1 : 0.85 + Math.sin(t * 3.2) * 0.15;
+        const pulso = quieto ? 1 : 0.9 + Math.sin(t * 2.2) * 0.1;
         const lista: { n: string; color: number; i: number }[] = [];
         if (mk) {
           for (const [n, m] of Object.entries(mk)) {
@@ -729,7 +879,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           }
         }
         if (sel) lista.push({ n: sel, color: NARANJA, i: 1.35 * pulso });
-        if (sobre && sobre !== sel && !mk?.[sobre]) lista.push({ n: sobre, color: HOVER, i: 0.9 });
+        if (sobre && sobre !== sel && !mk?.[sobre]) lista.push({ n: sobre, color: HOVER, i: 0.75 });
         ponBrillos(lista);
 
         if (!quieto) {
@@ -741,15 +891,25 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           const fase = t - proximoParpadeo;
           const cierre = fase > 0 && fase < 0.16 ? Math.sin((fase / 0.16) * Math.PI) : 0;
           if (fase >= 0.16) proximoParpadeo = t + 2.5 + Math.random() * 3;
-          for (const ojo of ojos)
-            ojo.children.forEach((c) => {
-              if (c.userData["parpado"]) c.rotation.x = PARPADO + cierre * 1.05;
-            });
+          for (const o of ojos) o.scale.y = 1 - cierre * 0.92;
         }
-        cadera.updateMatrixWorld();
+        // La mano principal (derecha del avatar) forma la configuración elegida.
+        const fm = formaDe(estado.current.forma);
+        const kb = quieto ? 1 : 1 - Math.exp(-dt * 5);
+        brazos.forEach((b, i) => {
+          const activa = !!fm && b.s < 0;
+          const meta = activa ? poses[i]!.sena : poses[i]!.reposo;
+          b.hombro.quaternion.slerp(meta.hombro, kb);
+          b.codo.quaternion.slerp(meta.codo, kb);
+          b.muneca.quaternion.slerp(
+            activa && fm.giro ? poses[i]!.sena.munecaCon(fm.giro) : meta.muneca,
+            kb,
+          );
+          ponForma(b, activa ? fm : FORMAS["reposo"]!, kb);
+        });
         cuerpo.updateMatrixWorld();
         cuerpoInv.copy(cuerpo.matrixWorld).invert();
-        // Acercar a la cara o volver al cuerpo completo, con transición suave.
+        // Acercar a la cara o volver al cuerpo, con transición suave.
         const meta = enfoque.current ? CARA : CUERPO;
         if (meta !== metaPrevia) {
           metaPrevia = meta;
@@ -787,8 +947,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
           m.geometry?.dispose();
           (m.material as T.Material | undefined)?.dispose?.();
         });
-        entorno.dispose();
-        pmrem.dispose();
+        tonos.dispose();
         renderer.dispose();
         renderer.domElement.remove();
       };
@@ -804,7 +963,7 @@ export function Avatar3D({ seleccion = null, marcas, disponibles, onSelect, clas
     <div className={"relative " + (className ?? "")}>
       <div
         ref={caja}
-        className="absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_55%_28%,rgba(255,236,205,0.16),transparent_70%)]"
+        className="absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_50%_30%,rgba(80,140,255,0.2),transparent_70%)]"
         role="img"
         aria-label="Avatar 3D. Pasa el mouse por el cuerpo para ver cada zona y tócala para elegirla, o usa la lista de abajo."
       />
