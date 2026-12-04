@@ -3,9 +3,9 @@ import { BusquedaMetadatosView } from "@/components/corpus/BusquedaMetadatos";
 export const Route = createFileRoute("/busqueda-fonologica")({
   head: () => ({
     meta: [
-      { title: "Búsqueda fonológica — Corpus LSM" },
+      { title: "Búsqueda fonológica — SIGNA" },
       { name: "description", content: "Combina características fonológicas para buscar glosas." },
-      { property: "og:title", content: "Búsqueda fonológica — Corpus LSM" },
+      { property: "og:title", content: "Búsqueda fonológica — SIGNA" },
       {
         property: "og:description",
         content: "Consulta experimental por características lingüísticas.",

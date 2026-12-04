@@ -18,12 +18,12 @@ import {
 export const Route = createFileRoute("/avatar")({
   head: () => ({
     meta: [
-      { title: "Avatar — Corpus LSM" },
+      { title: "Avatar — SIGNA" },
       {
         name: "description",
         content: "Busca señas tocando el cuerpo de un avatar 3D y eligiendo la forma de la mano.",
       },
-      { property: "og:title", content: "Avatar — Corpus LSM" },
+      { property: "og:title", content: "Avatar — SIGNA" },
       { property: "og:description", content: "Búsqueda visual de señas con un avatar 3D." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

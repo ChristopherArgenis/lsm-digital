@@ -61,17 +61,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link
           to="/"
           onClick={() => setOpen(false)}
-          title="Corpus LSM"
+          title="SIGNA"
           className="flex min-w-0 items-center gap-3"
         >
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary font-display text-xs font-bold text-primary-foreground">
-            LSM
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+            <Hand size={20} aria-hidden="true" />
           </span>
           {!mini && (
             <span className="min-w-0">
-              <strong className="block font-display text-lg text-sidebar-foreground">
-                Corpus LSM
-              </strong>
+              <strong className="block font-display text-lg text-sidebar-foreground">SIGNA</strong>
               <small className="block text-[10px] uppercase tracking-[0.15em] text-sidebar-muted">
                 Lengua de Señas Mexicana
               </small>
@@ -131,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
       </div>
       {!mini && (
-        <div className="mt-auto px-6 py-5 text-[11px] text-sidebar-muted">Corpus LSM · Beta</div>
+        <div className="mt-auto px-6 py-5 text-[11px] text-sidebar-muted">SIGNA · Beta</div>
       )}
     </>
   );
@@ -192,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {guardada ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
             <span className="hidden text-sm text-muted-foreground sm:block">
-              Corpus LSM <span className="mx-2 text-border">/</span>{" "}
+              SIGNA <span className="mx-2 text-border">/</span>{" "}
               <strong className="font-medium text-foreground">{title}</strong>
             </span>
             <span className="ml-auto rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-medium text-accent">

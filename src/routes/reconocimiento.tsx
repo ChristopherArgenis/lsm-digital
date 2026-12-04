@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/reconocimiento")({
   head: () => ({
     meta: [
-      { title: "Reconocimiento — Corpus LSM" },
+      { title: "Reconocimiento — SIGNA" },
       {
         name: "description",
         content: "Reconoce la glosa de una seña a partir de un video o la cámara.",
