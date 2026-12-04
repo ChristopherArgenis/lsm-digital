@@ -11,10 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcercaRouteImport } from './routes/acerca'
+import { Route as AvatarRouteImport } from './routes/avatar'
 import { Route as BuscarRouteImport } from './routes/buscar'
 import { Route as BusquedaFonologicaRouteImport } from './routes/busqueda-fonologica'
 import { Route as GlosasRouteImport } from './routes/glosas'
 import { Route as HistorialRouteImport } from './routes/historial'
+import { Route as ReconocimientoRouteImport } from './routes/reconocimiento'
 import { Route as GlosasIndexRouteImport } from './routes/glosas.index'
 import { Route as GlosasGlossIdRouteImport } from './routes/glosas.$glossId'
 
@@ -26,6 +28,11 @@ const IndexRoute = IndexRouteImport.update({
 const AcercaRoute = AcercaRouteImport.update({
   id: '/acerca',
   path: '/acerca',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AvatarRoute = AvatarRouteImport.update({
+  id: '/avatar',
+  path: '/avatar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuscarRoute = BuscarRouteImport.update({
@@ -48,6 +55,11 @@ const HistorialRoute = HistorialRouteImport.update({
   path: '/historial',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReconocimientoRoute = ReconocimientoRouteImport.update({
+  id: '/reconocimiento',
+  path: '/reconocimiento',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GlosasIndexRoute = GlosasIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -62,19 +74,23 @@ const GlosasGlossIdRoute = GlosasGlossIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acerca': typeof AcercaRoute
+  '/avatar': typeof AvatarRoute
   '/buscar': typeof BuscarRoute
   '/busqueda-fonologica': typeof BusquedaFonologicaRoute
   '/glosas': typeof GlosasRouteWithChildren
   '/historial': typeof HistorialRoute
+  '/reconocimiento': typeof ReconocimientoRoute
   '/glosas/$glossId': typeof GlosasGlossIdRoute
   '/glosas/': typeof GlosasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acerca': typeof AcercaRoute
+  '/avatar': typeof AvatarRoute
   '/buscar': typeof BuscarRoute
   '/busqueda-fonologica': typeof BusquedaFonologicaRoute
   '/historial': typeof HistorialRoute
+  '/reconocimiento': typeof ReconocimientoRoute
   '/glosas/$glossId': typeof GlosasGlossIdRoute
   '/glosas': typeof GlosasIndexRoute
 }
@@ -82,10 +98,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acerca': typeof AcercaRoute
+  '/avatar': typeof AvatarRoute
   '/buscar': typeof BuscarRoute
   '/busqueda-fonologica': typeof BusquedaFonologicaRoute
   '/glosas': typeof GlosasRouteWithChildren
   '/historial': typeof HistorialRoute
+  '/reconocimiento': typeof ReconocimientoRoute
   '/glosas/$glossId': typeof GlosasGlossIdRoute
   '/glosas/': typeof GlosasIndexRoute
 }
@@ -94,29 +112,35 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acerca'
+    | '/avatar'
     | '/buscar'
     | '/busqueda-fonologica'
     | '/glosas'
     | '/historial'
+    | '/reconocimiento'
     | '/glosas/$glossId'
     | '/glosas/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/acerca'
+    | '/avatar'
     | '/buscar'
     | '/busqueda-fonologica'
     | '/historial'
+    | '/reconocimiento'
     | '/glosas/$glossId'
     | '/glosas'
   id:
     | '__root__'
     | '/'
     | '/acerca'
+    | '/avatar'
     | '/buscar'
     | '/busqueda-fonologica'
     | '/glosas'
     | '/historial'
+    | '/reconocimiento'
     | '/glosas/$glossId'
     | '/glosas/'
   fileRoutesById: FileRoutesById
@@ -124,10 +148,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcercaRoute: typeof AcercaRoute
+  AvatarRoute: typeof AvatarRoute
   BuscarRoute: typeof BuscarRoute
   BusquedaFonologicaRoute: typeof BusquedaFonologicaRoute
   GlosasRoute: typeof GlosasRouteWithChildren
   HistorialRoute: typeof HistorialRoute
+  ReconocimientoRoute: typeof ReconocimientoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -144,6 +170,13 @@ declare module '@tanstack/react-router' {
       path: '/acerca'
       fullPath: '/acerca'
       preLoaderRoute: typeof AcercaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/avatar': {
+      id: '/avatar'
+      path: '/avatar'
+      fullPath: '/avatar'
+      preLoaderRoute: typeof AvatarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/buscar': {
@@ -172,6 +205,13 @@ declare module '@tanstack/react-router' {
       path: '/historial'
       fullPath: '/historial'
       preLoaderRoute: typeof HistorialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reconocimiento': {
+      id: '/reconocimiento'
+      path: '/reconocimiento'
+      fullPath: '/reconocimiento'
+      preLoaderRoute: typeof ReconocimientoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/glosas/': {
@@ -207,10 +247,12 @@ const GlosasRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcercaRoute: AcercaRoute,
+  AvatarRoute: AvatarRoute,
   BuscarRoute: BuscarRoute,
   BusquedaFonologicaRoute: BusquedaFonologicaRoute,
   GlosasRoute: GlosasRouteWithChildren,
   HistorialRoute: HistorialRoute,
+  ReconocimientoRoute: ReconocimientoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
