@@ -208,6 +208,24 @@ export function BusquedaMetadatosView() {
   );
 }
 
+/** Imagen o video de una seña servido por la API (carpeta Backend/imagenes). */
+export function MedioSena({
+  ruta,
+  alt,
+  className,
+}: {
+  ruta: string;
+  alt: string;
+  className?: string;
+}) {
+  const src = API_URL + ruta;
+  return /\.(mp4|webm)$/i.test(ruta) ? (
+    <video src={src} aria-label={alt} className={className} muted loop autoPlay playsInline />
+  ) : (
+    <img src={src} alt={alt} loading="lazy" className={className} />
+  );
+}
+
 export function TarjetaSena({ sena, fotos }: { sena: SenaResumen; fotos: Record<string, string> }) {
   const p = sena.metadatos?.presencia;
   const manos = [
@@ -221,6 +239,13 @@ export function TarjetaSena({ sena, fotos }: { sena: SenaResumen; fotos: Record<
       params={{ glossId: sena.codigo.replace(/\s+/g, "-") }}
       className="group flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition hover:border-primary/40"
     >
+      {sena.imagen && (
+        <MedioSena
+          ruta={sena.imagen}
+          alt={`Ilustración de ${sena.glosa}`}
+          className="size-16 shrink-0 rounded-md bg-background object-contain ring-1 ring-border"
+        />
+      )}
       <span className="flex shrink-0 gap-1">
         {manos.map(([c, t]) => {
           const src = fotoDe(fotos, c);

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Compass, Database, FileText, FlaskConical, Hand, MapPin, Move, RotateCcw, Search, Shapes, SlidersHorizontal, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FEATURE_KEYS, getGloss, glosses, normalizeText, searchGlosses, signTypes, type Gloss } from "@/lib/corpus-data";
@@ -8,6 +8,8 @@ import { addHistory } from "@/hooks/use-corpus-local";
 import { TrackVisit } from "@/components/corpus/CorpusExtras";
 import { DISCRETE_FIELDS, discreteOptions, matchesDiscrete, type DiscreteKey } from "@/lib/corpus-discrete";
 import { PhonologicalSelect } from "@/components/corpus/PhonologicalSelect";
+import { MedioSena } from "@/components/corpus/BusquedaMetadatos";
+import { api } from "@/lib/lsm-api";
 
 const PAGE_SIZE = 24;
 const Page = ({ children }: { children: React.ReactNode }) => <div className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-10">{children}</div>;
@@ -52,10 +54,14 @@ function GlossResult({ gloss }: { gloss: Gloss }) {
 
 export function GlossDetailView({ glossId }: { glossId: string }) {
   const gloss = getGloss(glossId); const [tab, setTab] = useState("features");
+  // Imagen o video de la seña desde la API (Backend/imagenes), si existe.
+  const [imagen, setImagen] = useState<string | null>(null);
+  useEffect(() => { setImagen(null); if (!gloss) return; let vigente = true; api.imagen(gloss.code).then((r) => { if (vigente) setImagen(r.imagen); }).catch(() => {}); return () => { vigente = false; }; }, [gloss?.code]);
   if (!gloss) return <Page><div className="rounded-lg border border-dashed border-border bg-card p-10 text-center"><p className="font-medium">No encontramos esta glosa.</p><Button asChild className="mt-4"><Link to="/buscar">Volver a buscar</Link></Button></div></Page>;
   const tabs = [["features", "Características fonológicas"], ["general", "Información general"]] as const;
   const related = glosses.filter((g) => g.id !== gloss.id && g.features["Configuración"] && g.features["Configuración"] === gloss.features["Configuración"]).slice(0, 6);
   return <Page><TrackVisit id={`gloss-${gloss.id}`} label={`${gloss.words[0]} (${gloss.code})`} kind="Glosa" path={`/glosas/${gloss.id}`}/><Eyebrow>Detalle de glosa</Eyebrow><h1 className="mt-1 font-display text-4xl font-semibold">{gloss.words[0]}</h1><div className="mt-3 flex flex-wrap gap-2"><span className="entity-tag">{gloss.code}</span>{gloss.features["Tipo de seña"] && <span className="word-tag">{gloss.features["Tipo de seña"]}</span>}<span className="word-tag">Pág. {gloss.page}</span></div>
+    {imagen && <div className="mt-7 rounded-lg border border-border bg-card p-5"><p className="section-label">Ilustración</p><MedioSena ruta={imagen} alt={`Ilustración de ${gloss.words[0]}`} className="mt-3 max-h-96 w-full rounded-md bg-background object-contain"/></div>}
     <div className="mt-7 rounded-lg border border-border bg-card p-5"><p className="section-label">Definición</p><p className="mt-3 text-sm leading-relaxed">{gloss.description || "No especificado"}</p>{gloss.culturalNote && <><p className="section-label mt-5">Nota cultural</p><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{gloss.culturalNote}</p></>}</div>
     <div className="mt-8 flex overflow-x-auto border-b border-border">{tabs.map(([id, label]) => <Button key={id} variant="ghost" onClick={() => setTab(id)} className={`rounded-none border-b-2 ${tab === id ? "border-primary text-primary" : "border-transparent"}`}>{label}</Button>)}</div>
     <section className="mt-6 rounded-lg border border-border bg-card p-6">{tab === "features" ? <dl className="grid gap-4 sm:grid-cols-2">{FEATURE_KEYS.map((k) => gloss.features[k] ? <div key={k} className="rounded-md bg-muted p-4"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 text-sm font-medium">{gloss.features[k]}</dd></div> : <div key={k} className="rounded-md border border-dashed border-border p-4"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 text-sm text-muted-foreground">No especificado</dd></div>)}</dl> : <dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Palabra</dt><dd className="mt-1 font-medium">{gloss.words.join(", ")}</dd></div><div><dt className="text-xs text-muted-foreground">Código</dt><dd className="mt-1 font-medium">{gloss.code}</dd></div><div><dt className="text-xs text-muted-foreground">Página del documento</dt><dd className="mt-1 font-medium">{gloss.page}</dd></div><div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Definición</dt><dd className="mt-1 text-sm">{gloss.description || "No especificado"}</dd></div></dl>}</section>

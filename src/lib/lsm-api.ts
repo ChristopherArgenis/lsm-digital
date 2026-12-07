@@ -54,6 +54,9 @@ export const api = {
     return pedir<SenaResumen[]>("/api/visual/filtrar?" + p.toString());
   },
   sena: (id: number) => pedir<SenaFicha>(`/api/senas/${id}`),
+  /** Imagen o video de una seña por su código (de Backend/imagenes); null si no hay. */
+  imagen: (codigo: string) =>
+    pedir<{ imagen: string | null }>("/api/imagen/" + encodeURIComponent(codigo)),
   metadatosOpciones: () => pedir<OpcionesMetadatos>("/api/metadatos/opciones"),
   buscarMetadatos: (criterios: Partial<Record<CampoMetadatos, string>>) => {
     const p = new URLSearchParams(
