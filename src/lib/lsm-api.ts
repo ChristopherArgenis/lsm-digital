@@ -66,6 +66,20 @@ export const api = {
   },
 };
 
+// Ilustraciones de las señas (Backend/imagenes, servidas por la API). Se piden una sola vez.
+let indiceImagenes: Promise<Record<string, string>> | null = null;
+export function cargarImagenes() {
+  indiceImagenes ??= pedir<Record<string, string>>("/api/imagenes/indice").catch(() => {
+    indiceImagenes = null;
+    return {};
+  });
+  return indiceImagenes;
+}
+/** Ruta de la ilustración de una seña por su código ("B-P 62", "L-1"…), o null. */
+export function imagenDe(indice: Record<string, string>, codigo: string): string | null {
+  return indice[codigo.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "")] ?? null;
+}
+
 // Fotos de las configuraciones manuales del DLSM (public/manos, 221 archivos).
 let indiceFotos: Promise<Record<string, string>> | null = null;
 export function cargarFotos() {
