@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   Camera,
   CameraOff,
   Hand,
@@ -9,8 +10,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { Paginador, TarjetaSena } from "@/components/corpus/BusquedaMetadatos";
 import { Button } from "@/components/ui/button";
+import { addHistory } from "@/hooks/use-corpus-local";
 import { API_URL, api, cargarFotos, fotoDe, type SenaResumen } from "@/lib/lsm-api";
 import {
   cargarReconocedor,
@@ -18,13 +21,14 @@ import {
   familiaDe,
   nombreClase,
   type Mano,
-  type Ranking,
   type Reconocedor,
 } from "@/lib/reconocimiento";
 
-// «Buscar con la mano»: se reconoce la configuración manual con la cámara (o una foto)
-// y se muestran la foto del DLSM y las señas del corpus que la usan.
+// «Buscar con la mano»: se reconoce la configuración manual con la cámara (o una foto).
+// Al confirmarla hay 5 s para verla; luego la cámara se difumina y en su lugar aparecen
+// los resultados (/reconocimiento?cm=L), que también quedan en el Historial.
 export const Route = createFileRoute("/reconocimiento")({
+  validateSearch: z.object({ cm: z.string().optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Reconocimiento — SIGNA" },
@@ -34,11 +38,13 @@ export const Route = createFileRoute("/reconocimiento")({
       },
     ],
   }),
-  component: ReconocimientoView,
+  component: ReconocimientoRuta,
 });
 
 const PAGINA = 12;
-const UNIONES = [
+const ESPERA = 5000;
+const FUNDIDO = 500;
+const UNIONES: [number, number][] = [
   [0, 1],
   [1, 2],
   [2, 3],
@@ -62,10 +68,61 @@ const UNIONES = [
   [0, 17],
 ];
 
-type Estado = "inactivo" | "cargando" | "listo" | "error";
-type Lectura = { clase: string | null; ranking: Ranking; crudo: string | null; hayMano: boolean };
+// Si se vuelve de los resultados con la flecha, la cámara se enciende sola.
+let reanudarCamara = false;
 
-function ReconocimientoView() {
+function ReconocimientoRuta() {
+  const { cm } = Route.useSearch();
+  const navigate = useNavigate();
+  const [fotos, setFotos] = useState<Record<string, string>>({});
+  useEffect(() => {
+    cargarFotos().then(setFotos);
+  }, []);
+
+  const verResultados = useCallback(
+    (clase: string) => navigate({ to: "/reconocimiento", search: { cm: clase } }),
+    [navigate],
+  );
+  const volver = useCallback(() => {
+    reanudarCamara = true;
+    navigate({ to: "/reconocimiento", search: {} });
+  }, [navigate]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+      {cm ? (
+        <ResultadosView key={cm} clase={cm} fotos={fotos} onVolver={volver} />
+      ) : (
+        <CamaraView fotos={fotos} onConfirmada={verResultados} />
+      )}
+    </div>
+  );
+}
+
+/** Aparece con un difuminado: de borroso y transparente a nítido. */
+function useEntrada() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    "transition-[opacity,filter,transform] duration-500 ease-out " +
+    (visible ? "opacity-100 blur-0 scale-100" : "opacity-0 blur-md scale-[0.98]")
+  );
+}
+
+// ---------------------------------------------------------------- Cámara
+
+type Lectura = { clase: string | null; crudo: string | null; hayMano: boolean };
+
+function CamaraView({
+  fotos,
+  onConfirmada,
+}: {
+  fotos: Record<string, string>;
+  onConfirmada: (clase: string) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const foto = useRef<HTMLImageElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
@@ -74,47 +131,22 @@ function ReconocimientoView() {
   const estab = useRef(crearEstabilizador());
   const zurda = useRef(false);
 
-  const [estado, setEstado] = useState<Estado>("inactivo");
+  const [estado, setEstado] = useState<"inactivo" | "cargando" | "listo" | "error">("inactivo");
   const [fuente, setFuente] = useState<"camara" | "foto" | null>(null);
   const [aviso, setAviso] = useState("");
   const [mano, setMano] = useState<"der" | "izq">("der");
   const [lectura, setLectura] = useState<Lectura | null>(null);
-  const [fotos, setFotos] = useState<Record<string, string>>({});
-  const [senas, setSenas] = useState<SenaResumen[] | null>(null);
-  const [pagina, setPagina] = useState(0);
-  const [sinApi, setSinApi] = useState(false);
+  const [restante, setRestante] = useState(ESPERA);
+  const [saliendo, setSaliendo] = useState(false);
+  const entrada = useEntrada();
 
-  useEffect(() => {
-    cargarFotos().then(setFotos);
-  }, []);
   useEffect(() => {
     zurda.current = mano === "izq";
     estab.current.reiniciar();
   }, [mano]);
 
   const clase = lectura?.clase ?? null;
-  const familia = clase ? familiaDe(clase) : null;
-
-  // Señas del corpus con la configuración reconocida como mano principal.
-  useEffect(() => {
-    setPagina(0);
-    if (!familia) {
-      setSenas(clase ? [] : null);
-      return;
-    }
-    let vigente = true;
-    api
-      .buscarMetadatos({ cm_dominante: familia })
-      .then((r) => {
-        if (!vigente) return;
-        setSenas(r);
-        setSinApi(false);
-      })
-      .catch(() => vigente && setSinApi(true));
-    return () => {
-      vigente = false;
-    };
-  }, [clase, familia]);
+  const fotoClase = clase && familiaDe(clase) ? fotoDe(fotos, familiaDe(clase)!) : null;
 
   const preparar = useCallback(async () => {
     if (reconocedor.current) return reconocedor.current;
@@ -130,7 +162,7 @@ function ReconocimientoView() {
     }
   }, []);
 
-  const dibujar = useCallback((m: Mano | null, el: HTMLElement | null) => {
+  const dibujar = useCallback((m: Mano | null, el: HTMLVideoElement | HTMLImageElement | null) => {
     const cv = lienzo.current;
     if (!cv || !el) return;
     const r = el.getBoundingClientRect();
@@ -141,10 +173,8 @@ function ReconocimientoView() {
     g.clearRect(0, 0, cv.width, cv.height);
     if (!m) return;
     // La imagen se ajusta con object-contain: se calcula el área que ocupa de verdad.
-    const ancho =
-      el instanceof HTMLVideoElement ? el.videoWidth : (el as HTMLImageElement).naturalWidth;
-    const alto =
-      el instanceof HTMLVideoElement ? el.videoHeight : (el as HTMLImageElement).naturalHeight;
+    const ancho = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
+    const alto = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
     const s = Math.min(r.width / ancho, r.height / alto);
     const ox = (r.width - ancho * s) / 2;
     const oy = (r.height - alto * s) / 2;
@@ -154,7 +184,7 @@ function ReconocimientoView() {
     ];
     g.lineWidth = 3;
     g.strokeStyle = "#5d93ff";
-    for (const [a, b] of UNIONES as [number, number][]) {
+    for (const [a, b] of UNIONES) {
       const [x1, y1] = xy(m.p[a]);
       const [x2, y2] = xy(m.p[b]);
       g.beginPath();
@@ -178,10 +208,11 @@ function ReconocimientoView() {
   }, []);
   useEffect(() => detener, [detener]);
 
-  const encenderCamara = async () => {
+  const encenderCamara = useCallback(async () => {
     if (flujo.current) {
       detener();
       setFuente(null);
+      setLectura(null);
       dibujar(null, video.current);
       return;
     }
@@ -194,7 +225,6 @@ function ReconocimientoView() {
         audio: false,
       });
     } catch (e) {
-      const nombre = (e as Error).name;
       const causas: Record<string, string> = {
         NotAllowedError:
           "No se dio permiso para la cámara. Permítela en el candado de la barra de direcciones.",
@@ -202,7 +232,7 @@ function ReconocimientoView() {
           "Otra aplicación está usando la cámara (Zoom, Teams, la app Cámara u otra pestaña). Ciérrala e inténtalo de nuevo.",
         NotFoundError: "No se encontró ninguna cámara conectada.",
       };
-      setAviso(causas[nombre] ?? "No se pudo abrir la cámara.");
+      setAviso(causas[(e as Error).name] ?? "No se pudo abrir la cámara.");
       return;
     }
     const v = video.current;
@@ -212,7 +242,7 @@ function ReconocimientoView() {
     setLectura(null);
     estab.current.reiniciar();
     let cuadro = 0;
-    let estabPrevia: string | null = null;
+    let previa: string | null = null;
     const paso = async () => {
       if (!flujo.current) return;
       if (v.readyState >= 2) {
@@ -221,15 +251,23 @@ function ReconocimientoView() {
         const r = m ? rec.clasificar(m, zurda.current) : null;
         const o = estab.current.empujar(r);
         // Se actualiza la pantalla cada 3 cuadros o cuando cambia la configuración.
-        if (++cuadro % 3 === 0 || o.clase !== estabPrevia) {
-          estabPrevia = o.clase;
-          setLectura({ clase: o.clase, ranking: o.ranking, crudo: r?.clase ?? null, hayMano: !!m });
+        if (++cuadro % 3 === 0 || o.clase !== previa) {
+          previa = o.clase;
+          setLectura({ clase: o.clase, crudo: r?.clase ?? null, hayMano: !!m });
         }
       }
       requestAnimationFrame(paso);
     };
     requestAnimationFrame(paso);
-  };
+  }, [detener, dibujar, preparar]);
+
+  // Al volver de los resultados con la flecha, se retoma la cámara.
+  useEffect(() => {
+    if (reanudarCamara) {
+      reanudarCamara = false;
+      void encenderCamara();
+    }
+  }, [encenderCamara]);
 
   const subirFoto = async (archivo: File) => {
     detener();
@@ -243,22 +281,49 @@ function ReconocimientoView() {
     const m = await rec.manoEnImagen(img);
     dibujar(m, img);
     if (!m) {
-      setLectura({ clase: null, ranking: [], crudo: null, hayMano: false });
+      setLectura({ clase: null, crudo: null, hayMano: false });
       setAviso(
         "No se encontró una mano en la foto. Prueba con otra, con buena luz y la mano completa.",
       );
       return;
     }
     const r = rec.clasificar(m, zurda.current);
-    setLectura({ clase: r.clase, ranking: r.ranking, crudo: r.clase, hayMano: true });
+    setLectura({ clase: r.clase, crudo: r.clase, hayMano: true });
   };
 
-  const total = reconocedor.current?.svm.totalVotos ?? 29;
-  const otras = (lectura?.ranking ?? []).filter((o) => o.clase !== clase).slice(0, 3);
-  const fotoClase = familia ? fotoDe(fotos, familia) : null;
+  // Cuenta de 5 s desde que se confirma una configuración; si cambia, vuelve a empezar.
+  useEffect(() => {
+    if (!clase) {
+      setRestante(ESPERA);
+      return;
+    }
+    const fin = Date.now() + ESPERA;
+    setRestante(ESPERA);
+    const id = setInterval(() => {
+      const r = Math.max(0, fin - Date.now());
+      setRestante(r);
+      if (r === 0) {
+        clearInterval(id);
+        setSaliendo(true);
+        setTimeout(() => {
+          detener();
+          onConfirmada(clase);
+        }, FUNDIDO);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, [clase, detener, onConfirmada]);
+
+  const segundos = Math.ceil(restante / 1000);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+    <div
+      className={
+        saliendo
+          ? "pointer-events-none opacity-0 blur-md scale-[0.98] transition-[opacity,filter,transform] duration-500 ease-in"
+          : entrada
+      }
+    >
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
         Buscar con la mano
       </p>
@@ -362,118 +427,198 @@ function ReconocimientoView() {
         </section>
 
         <section
-          aria-label="Resultado"
+          aria-label="Configuración reconocida"
           aria-live="polite"
-          className="rounded-lg border border-border bg-card"
+          className="flex flex-col rounded-lg border border-border bg-card"
         >
-          <h2 className="border-b border-border px-5 py-3 text-sm font-semibold">Resultado</h2>
-          <div className="flex items-center gap-4 px-5 py-5">
-            <span className="grid size-28 shrink-0 place-items-center rounded-lg bg-background ring-2 ring-accent">
+          <h2 className="border-b border-border px-5 py-3 text-sm font-semibold">
+            Configuración reconocida
+          </h2>
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-8 text-center">
+            <span
+              className={
+                "grid size-40 place-items-center rounded-xl bg-background ring-2 transition-all duration-300 " +
+                (clase ? "ring-accent shadow-lg" : "ring-border")
+              }
+            >
               {fotoClase ? (
                 <img
                   src={fotoClase}
                   alt={`Foto del DLSM de la configuración ${clase}`}
-                  className="h-24 w-24 object-contain"
+                  className="h-36 w-36 object-contain"
                 />
               ) : (
-                <Hand size={36} className="text-muted-foreground" aria-hidden="true" />
+                <Hand size={44} className="text-muted-foreground" aria-hidden="true" />
               )}
             </span>
-            <div className="min-w-0">
-              <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground">
-                Configuración manual
-              </p>
-              <p className="font-display text-4xl font-semibold leading-tight">
-                {clase ? nombreClase(clase) : "—"}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {!lectura
-                  ? "Aún no hay nada analizado."
-                  : !lectura.hayMano
-                    ? "No se ve una mano."
-                    : !clase
-                      ? `Confirmando… (${nombreClase(lectura.crudo ?? "")})`
-                      : fuente === "camara"
-                        ? "Mantén la mano quieta un momento."
-                        : "Resultado de la foto."}
-              </p>
-            </div>
-          </div>
-          <div className="border-t border-border px-5 py-4">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-              Otras posibles
-            </h3>
-            {otras.length ? (
-              <ul className="mt-3 space-y-2">
-                {otras.map((o) => (
-                  <li
-                    key={o.clase}
-                    className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2 text-sm"
-                  >
-                    <span className="truncate font-medium">{nombreClase(o.clase)}</span>
-                    <span className="h-2 overflow-hidden rounded-full bg-muted">
-                      <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${Math.max(0, (o.votos / total) * 100)}%` }}
-                      />
-                    </span>
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {o.votos} de {total}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">—</p>
+            <p className="font-display text-5xl font-semibold leading-none">
+              {clase ? nombreClase(clase) : "—"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {!lectura
+                ? "Aún no hay nada analizado."
+                : !lectura.hayMano && !clase
+                  ? "No se ve una mano."
+                  : !clase
+                    ? "Reconociendo… mantén la mano quieta."
+                    : `Mostrando sus señas en ${segundos} s`}
+            </p>
+            {clase && (
+              <div className="w-full max-w-64">
+                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width] duration-100 ease-linear"
+                    style={{ width: `${100 - (restante / ESPERA) * 100}%` }}
+                  />
+                </div>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    setSaliendo(true);
+                    setTimeout(() => {
+                      detener();
+                      onConfirmada(clase);
+                    }, FUNDIDO);
+                  }}
+                >
+                  Ver ahora
+                </Button>
+              </div>
             )}
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Resultados
+
+function ResultadosView({
+  clase,
+  fotos,
+  onVolver,
+}: {
+  clase: string;
+  fotos: Record<string, string>;
+  onVolver: () => void;
+}) {
+  const entrada = useEntrada();
+  const familia = familiaDe(clase);
+  const fotoClase = familia ? fotoDe(fotos, familia) : null;
+  const [senas, setSenas] = useState<SenaResumen[] | null>(null);
+  const [pagina, setPagina] = useState(0);
+  const [sinApi, setSinApi] = useState(false);
+
+  // Queda en el Historial para poder volver a este resultado.
+  useEffect(() => {
+    addHistory({
+      id: `cm-${clase}`,
+      label: `Configuración ${nombreClase(clase)}`,
+      kind: "Reconocimiento",
+      path: `/reconocimiento?cm=${encodeURIComponent(clase)}`,
+    });
+  }, [clase]);
+
+  useEffect(() => {
+    if (!familia) {
+      setSenas([]);
+      return;
+    }
+    let vigente = true;
+    api
+      .buscarMetadatos({ cm_dominante: familia })
+      .then((r) => vigente && setSenas(r))
+      .catch(() => vigente && setSinApi(true));
+    return () => {
+      vigente = false;
+    };
+  }, [familia]);
+
+  return (
+    <div className={entrada}>
+      <div className="flex items-center gap-3">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={onVolver}
+          aria-label="Volver a la cámara"
+          title="Volver a la cámara"
+          className="size-11 shrink-0"
+        >
+          <ArrowLeft />
+        </Button>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+          Reconocimiento · Resultado
+        </p>
+      </div>
+
+      <section
+        aria-label="Configuración reconocida"
+        className="mt-5 flex flex-wrap items-center gap-5 rounded-lg border border-border bg-card p-5"
+      >
+        <span className="grid size-28 shrink-0 place-items-center rounded-xl bg-background ring-2 ring-accent">
+          {fotoClase ? (
+            <img
+              src={fotoClase}
+              alt={`Foto del DLSM de la configuración ${clase}`}
+              className="h-24 w-24 object-contain"
+            />
+          ) : (
+            <Hand size={36} className="text-muted-foreground" aria-hidden="true" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground">
+            Configuración manual
+          </p>
+          <h1 className="font-display text-4xl font-semibold leading-tight">
+            {nombreClase(clase)}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {senas === null
+              ? sinApi
+                ? "Sin conexión con la API."
+                : "Buscando señas…"
+              : `${senas.length.toLocaleString("es-MX")} señas del corpus la usan como mano principal.`}
+          </p>
+        </div>
+      </section>
 
       {sinApi && (
-        <div className="mt-6 flex gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
+        <div className="mt-4 flex gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <ServerCrash className="shrink-0 text-destructive" size={20} />
           <p>
-            La configuración se reconoce, pero no hay conexión con la API en{" "}
-            <code className="rounded bg-muted px-1">{API_URL}</code> para traer las señas. Enciende
-            PostgreSQL y arranca el Backend.
+            No hay conexión con la API en <code className="rounded bg-muted px-1">{API_URL}</code>{" "}
+            para traer las señas. Enciende PostgreSQL y arranca el Backend.
           </p>
         </div>
       )}
 
-      {clase && senas && (
-        <section className="mt-6">
-          <div className="flex justify-between gap-3">
-            <h2 className="font-display text-xl font-semibold">
-              Señas con la configuración {nombreClase(clase)}
-            </h2>
-            <span className="text-sm text-muted-foreground">
-              {senas.length.toLocaleString("es-MX")} señas
-            </span>
+      {senas &&
+        (senas.length === 0 ? (
+          <div className="mt-4 rounded-lg border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
+            {familia
+              ? "Ninguna seña del corpus usa esta configuración como mano principal."
+              : "Esta configuración no está en el DLSM, así que no hay señas del corpus con ella."}
           </div>
-          {senas.length === 0 ? (
-            <div className="mt-4 rounded-lg border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-              {familia
-                ? "Ninguna seña del corpus usa esta configuración como mano principal."
-                : "Esta configuración no está en el DLSM, así que no hay señas del corpus con ella."}
+        ) : (
+          <>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {senas.slice(pagina * PAGINA, (pagina + 1) * PAGINA).map((s) => (
+                <TarjetaSena key={s.id_sena} sena={s} fotos={fotos} />
+              ))}
             </div>
-          ) : (
-            <>
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {senas.slice(pagina * PAGINA, (pagina + 1) * PAGINA).map((s) => (
-                  <TarjetaSena key={s.id_sena} sena={s} fotos={fotos} />
-                ))}
-              </div>
-              <Paginador
-                pagina={pagina}
-                total={senas.length}
-                porPagina={PAGINA}
-                onCambiar={setPagina}
-              />
-            </>
-          )}
-        </section>
-      )}
+            <Paginador
+              pagina={pagina}
+              total={senas.length}
+              porPagina={PAGINA}
+              onCambiar={setPagina}
+            />
+          </>
+        ))}
     </div>
   );
 }

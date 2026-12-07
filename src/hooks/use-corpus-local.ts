@@ -5,7 +5,7 @@ const HISTORY_KEY = "corpus-lsm-history";
 const LEGACY_FAVORITES_KEY = "cicese-corpus-favorites";
 const LEGACY_HISTORY_KEY = "cicese-corpus-history";
 
-export type HistoryItem = { id: string; label: string; kind: "Búsqueda" | "Glosa" | "Muestra"; path: string; at: number };
+export type HistoryItem = { id: string; label: string; kind: "Búsqueda" | "Glosa" | "Muestra" | "Reconocimiento"; path: string; at: number };
 
 function readList<T>(key: string): T[] {
   if (typeof window === "undefined") return [];
