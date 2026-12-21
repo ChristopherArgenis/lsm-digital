@@ -79,7 +79,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Corpus LSM — Lengua de Señas Mexicana" },
+      { title: "SIGNA — Lengua de Señas Mexicana" },
       { name: "description", content: "Plataforma académica para consultar y explorar un corpus estructurado de lengua de señas." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
